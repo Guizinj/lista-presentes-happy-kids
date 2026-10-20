@@ -82,12 +82,6 @@ input:hover {
   border-color: color-mix(in srgb, var(--logo-laranja) 42%, #ffffff);
 }
 
-input:focus {
-  border-color: var(--logo-laranja);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--logo-laranja) 5%, transparent);
-  outline: 0;
-}
-
 input:disabled,
 button:disabled {
   cursor: not-allowed;
@@ -98,9 +92,9 @@ button:disabled {
   display: none !important;
 }
 
-:focus-visible {
-  outline: 2px solid var(--logo-azul);
-  outline-offset: 0.5px;
+:focus {
+  outline: none;
+  outline-offset: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -39,10 +39,6 @@
   color: #ffffff;
 }
 
-.button-primary:hover {
-  background: color-mix(in srgb, var(--logo-laranja) 88%, #d9d4d6);
-}
-
 .button-secondary {
   border-color: color-mix(in srgb, var(--logo-rosa) 28%, #ffffff);
   background: #ffffff;
@@ -125,11 +121,6 @@
 
 .feedback-close:hover {
   background: rgb(0 0 0 / 6%);
-}
-
-.feedback-close:focus-visible {
-  outline: 3px solid var(--logo-azul);
-  outline-offset: 2px;
 }
 
 .feedback[data-variant="error"] {

@@ -20,5 +20,16 @@ function createSupabaseClient() {
   return createClient(SUPABASE_URL.trim(), SUPABASE_PUBLISHABLE_KEY.trim());
 }
 
+let client = null;
+let initializationError = null;
+
+try {
+  client = createSupabaseClient();
+} catch (error) {
+  // A falha precisa chegar às páginas sem interromper a importação dos módulos.
+  initializationError = error;
+}
+
 // Esta é a única instância do Supabase usada pela aplicação.
-export const supabase = createSupabaseClient();
+export const supabase = client;
+export const supabaseInitializationError = initializationError;

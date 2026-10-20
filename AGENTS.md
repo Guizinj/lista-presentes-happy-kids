@@ -14,40 +14,61 @@ famílias e crianças, sem perder eficiência para a vendedora.
 
 ## Estado implementado do produto
 
+Levantamento do código local em 20/10/2026. Esta seção descreve a implementação;
+as demais seções estabelecem requisitos e regras de trabalho, inclusive pontos
+ainda pendentes. Consulte MAPA-PROJETO.md para arquivos, fluxos e limitações.
+
 - A administração permite autenticação de vendedoras, criação de listas,
   cadastro de brinquedos com uma foto, alteração de disponibilidade, remoção de
-  brinquedos e exclusão de listas. A exclusão remove os brinquedos em cascata e
-  tenta limpar as fotos correspondentes no Storage, avisando quando restar um
-  arquivo órfão.
-- A administração foi refinada para uso mobile-first: cartões de itens têm
-  miniaturas e ações compactas; os controles seguem hierarquia visual entre
-  ação principal, secundária e destrutiva, sem botões excessivamente grandes ou
-  agressivos.
-- A prévia de foto representa sempre um único arquivo selecionado. Ao remover,
-  concluir o envio ou iniciar um novo cadastro sem foto, ela é reinicializada
-  por completo: imagem, nome do arquivo, estado temporário e ação de remover
-  não podem permanecer visíveis.
+  brinquedos, exclusão de listas e cópia do link público. Exclusões de itens e
+  listas usam um dialog de confirmação. A exclusão de listas depende da cascata
+  prevista no schema e tenta limpar fotos pelos caminhos consultados antes da
+  exclusão, informando falhas no Storage.
+- Há estilos responsivos para cartões administrativos com miniaturas e ações
+  agrupadas. Ações destrutivas atualmente têm preenchimento vermelho forte;
+  a adequação visual aos requisitos abaixo ainda precisa de revisão em tela.
+- O cadastro aceita várias fotos da galeria, cada uma como um brinquedo com
+  nome e preço próprios; a câmera acrescenta uma foto por vez. Os itens só são
+  enviados ao salvar. Confirmados saem do editor e os que falham permanecem
+  preenchidos para tentar novamente. Cancelar descarta o conjunto local e suas
+  URLs temporárias; não há rascunhos persistentes nem alteração de schema/RLS.
+  Imagens grandes são otimizadas para JPEG com lado maior até 1.600 px e qualidade
+  0,82; se houver falha, somente a foto afetada é recusada.
 - O catálogo público usa exclusivamente as RPCs get_public_gift_list e
   get_public_gift_items; ele não consulta tabelas administrativas diretamente.
-  Trata os estados de carregamento, erro e lista vazia, exibe os presentes em
-  galeria compacta e responsiva e oferece galeria acessível com teclado e gesto
-  de deslizar.
-- No celular, a lista pública privilegia uma grade compacta de fotos, em vez de
-  cartões altos, preservando imagem, nome, preço e status legíveis. Em telas
-  maiores, a composição ganha espaço sem ampliar fotos ou controles de modo
-  desproporcional.
-- A imagem e o botão “Ver foto ampliada” abrem a mesma galeria. O botão não é
-  apenas informativo: possui ação e pode ser acionado por teclado.
-- Itens disponíveis exibem, já no cartão, um CTA secundário de interesse pelo
-  WhatsApp. A galeria mantém esse CTA como sua ação principal. Itens comprados
-  permanecem visíveis, mas não exibem CTA de compra.
+  Há estados de carregamento, erro, link inválido, lista inexistente e vazia.
+  A grade tem duas colunas na base, três a partir de 38rem e quatro a partir
+  de 64rem, com fotos em proporção 4:3.
+- O cartão inteiro abre a galeria por clique, Enter ou espaço. Ainda não existe
+  botão “Ver foto ampliada”. A galeria usa dialog, fechar/Esc, contador,
+  anterior/próximo, setas do teclado e gesto horizontal via Pointer Events.
+- O CTA de WhatsApp existe somente na galeria, com o texto “Compre este
+  presente pelo WhatsApp”, para itens disponíveis. Itens vendidos permanecem
+  visíveis, com selo “Indisponível” no cartão e “Comprado” na galeria, sem CTA.
 - O número comercial é uma configuração pública única em js/config.js, na
-  constante STORE_WHATSAPP_NUMBER. Ele deve conter somente dígitos, com DDI e
-  DDD, antes da publicação de qualquer CTA de interesse pelo WhatsApp.
-- A configuração real do Supabase, o schema SQL, as políticas RLS, o bucket e
-  o perfil inicial de vendedora continuam sendo pré-requisitos de publicação.
-  Eles devem ser confirmados no ambiente real antes de considerar o produto
-  pronto para uso externo.
+  constante STORE_WHATSAPP_NUMBER, já preenchida. O código aceita entre 8 e
+  15 dígitos para exibir o CTA. A mensagem inclui saudação, criança, brinquedo
+  e preço quando houver; ainda não inclui o link da lista. Não há reserva nem
+  alteração de status ao abrir o WhatsApp.
+- A URL e a chave pública do Supabase estão preenchidas em js/config.js. Isso
+  não confirma conexão, schema aplicado, RLS, bucket ou perfil seller no
+  ambiente real. Esses pontos continuam pendentes de validação externa.
+
+### Diferenças conhecidas em relação aos requisitos
+
+- Faltam o botão “Ver foto ampliada”, o CTA de WhatsApp no cartão e o link da
+  lista na mensagem do WhatsApp.
+- O preço é obrigatório no formulário de cadastro, embora o SQL aceite ausência
+  de preço e os requisitos o definam como opcional.
+- Não existe ação com o rótulo “Trocar foto”; a troca usa os seletores originais.
+  Falhas de otimização não preservam o arquivo original como fallback.
+- Os tokens obrigatórios estão definidos em css/base.css, mas há cores
+  literais adicionais nos estilos; a aplicação integral da identidade, a
+  hierarquia destrutiva e a acessibilidade ainda exigem revisão visual.
+
+Registrar essas diferenças não altera os requisitos abaixo nem autoriza
+correções no código. Mudanças continuam sujeitas à forma de trabalhar definida
+neste arquivo.
 
 ## Forma de trabalhar
 

@@ -1,4 +1,5 @@
 import { isSupabaseConfigured } from "../config.js";
+import { supabaseInitializationError } from "../supabase-client.js";
 import { getCurrentSession } from "../services/auth-service.js";
 import { deleteGiftList } from "../services/lists-service.js";
 import {
@@ -9,10 +10,16 @@ import {
   updateGiftItemStatus,
 } from "../services/items-service.js";
 import { removeToyImage, uploadToyImage } from "../services/storage-service.js";
-import { createImagePicker } from "../ui/image-picker.js";
+import { createItemBatchEditor } from "../ui/item-batch-editor.js";
+import { createAdminDialog } from "../ui/admin-dialog.js";
 
 const listId = new URLSearchParams(window.location.search).get("id");
 let currentList = null;
+let currentItems = [];
+let selectedItemId = null;
+let isChangingItem = false;
+let hasLoadedItems = false;
+let itemsLoadVersion = 0;
 
 const elements = {
   listName: document.querySelector("#list-name"),
@@ -20,19 +27,39 @@ const elements = {
   feedback: document.querySelector("#admin-list-feedback"),
   management: document.querySelector("#list-management"),
   copyPublicLink: document.querySelector("#copy-public-link"),
+  listOptions: document.querySelector("#list-options"),
+  optionsToggle: document.querySelector("#list-options-toggle"),
+  optionsMenu: document.querySelector("#list-options-menu"),
+  shareFeedback: document.querySelector("#share-feedback"),
+  shareLinkFallback: document.querySelector("#share-link-fallback"),
   openPublicList: document.querySelector("#open-public-list"),
   deleteList: document.querySelector("#delete-list"),
   form: document.querySelector("#new-item-form"),
   submit: document.querySelector("#new-item-submit"),
   galleryInput: document.querySelector("#gallery-image-input"),
   cameraInput: document.querySelector("#camera-image-input"),
-  photoPreview: document.querySelector("#photo-preview"),
-  photoPreviewImage: document.querySelector("#photo-preview-image"),
-  photoFileName: document.querySelector("#photo-file-name"),
-  photoFileDetails: document.querySelector("#photo-file-details"),
-  removeSelectedPhoto: document.querySelector("#remove-selected-photo"),
+  batchItems: document.querySelector("#batch-items"),
+  batchTemplate: document.querySelector("#batch-item-template"),
+  batchSummary: document.querySelector("#batch-items-summary"),
+  batchEmpty: document.querySelector("#batch-items-empty"),
+  itemDialog: document.querySelector("#new-item-dialog"),
+  openItemDialog: document.querySelector("#open-new-item"),
+  itemDialogFeedback: document.querySelector("#new-item-dialog-feedback"),
   itemsList: document.querySelector("#items-list"),
   itemsEmptyState: document.querySelector("#items-empty-state"),
+  searchForm: document.querySelector("#item-search-form"),
+  search: document.querySelector("#item-search"),
+  resultsCount: document.querySelector("#item-results-count"),
+  clearSearch: document.querySelector("#clear-item-search"),
+  detailsDialog: document.querySelector("#item-details-dialog"),
+  detailsTitle: document.querySelector("#item-details-title"),
+  detailsImage: document.querySelector("#item-details-image"),
+  detailsImageFallback: document.querySelector("#item-details-image-fallback"),
+  detailsPrice: document.querySelector("#item-details-price"),
+  detailsStatus: document.querySelector("#item-details-status"),
+  detailsFeedback: document.querySelector("#item-details-feedback"),
+  detailsToggleStatus: document.querySelector("#item-details-toggle-status"),
+  detailsRemove: document.querySelector("#item-details-remove"),
   confirmationDialog: document.querySelector("#confirmation-dialog"),
   confirmationTitle: document.querySelector("#confirmation-title"),
   confirmationMessage: document.querySelector("#confirmation-message"),
@@ -43,8 +70,16 @@ const elements = {
 let feedbackTimeoutId = null;
 let confirmationResolver = null;
 let confirmationScrollPosition = 0;
+let isSavingItem = false;
+
+function setItemDialogFeedback(message, variant = "neutral") {
+  elements.itemDialogFeedback.textContent = message;
+  elements.itemDialogFeedback.hidden = !message;
+  elements.itemDialogFeedback.dataset.variant = variant;
+}
 
 function lockConfirmationBackgroundScroll() {
+  if (document.body.classList.contains("admin-dialog-open")) return;
   confirmationScrollPosition = window.scrollY;
   document.body.style.setProperty(
     "--confirmation-scroll-offset",
@@ -99,6 +134,15 @@ elements.confirmationDialog.addEventListener("close", () => {
 });
 
 function setFeedback(message, variant = "neutral", duration = 3000) {
+  if (elements.itemDialog.open) {
+    setItemDialogFeedback(message, variant);
+    return;
+  }
+  if (elements.detailsDialog.open) {
+    setDetailsFeedback(message, variant);
+    return;
+  }
+
   const dismissFeedback = () => {
     if (feedbackTimeoutId) {
       clearTimeout(feedbackTimeoutId);
@@ -174,133 +218,255 @@ function isValidUuid(value) {
   );
 }
 
-function createButton(label, className = "button button-secondary") {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = className;
-  button.textContent = label;
-  return button;
+function normalizeSearch(value) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR").trim().replace(/\s+/g, " ");
+}
+
+function setDetailsFeedback(message, variant = "neutral") {
+  elements.detailsFeedback.textContent = message;
+  elements.detailsFeedback.hidden = !message;
+  elements.detailsFeedback.dataset.variant = variant;
+}
+
+function getSelectedItem() {
+  return currentItems.find((item) => item.id === selectedItemId);
+}
+
+function syncItemDetails() {
+  const item = getSelectedItem();
+  if (!item) return;
+  elements.detailsTitle.textContent = item.title;
+  elements.detailsPrice.textContent = formatPrice(item.price);
+  elements.detailsStatus.textContent = item.status === "sold" ? "Comprado" : "Disponível";
+  elements.detailsStatus.dataset.status = item.status;
+  if (elements.detailsImage.getAttribute("src") !== item.image_url &&
+      elements.detailsImage.dataset.source !== item.image_url) {
+    elements.detailsImage.dataset.source = item.image_url;
+    elements.detailsImage.src = item.image_url;
+    elements.detailsImage.hidden = false;
+    elements.detailsImageFallback.hidden = true;
+  }
+  elements.detailsImage.alt = `Foto de ${item.title}`;
+  if (!isChangingItem) {
+    const label = item.status === "sold" ? "Marcar disponível" : "Marcar comprado";
+    elements.detailsToggleStatus.textContent = label;
+    elements.detailsToggleStatus.dataset.defaultLabel = label;
+  }
+}
+
+const detailsDialog = createAdminDialog({
+  dialog: elements.detailsDialog,
+  initialFocus: elements.detailsDialog.querySelector(".admin-dialog-close"),
+  canClose: () => !isChangingItem && !confirmationResolver,
+  onCloseBlocked: () => setDetailsFeedback("Aguarde a conclusão da operação para fechar."),
+  getReturnFocus: () => [...elements.itemsList.querySelectorAll(".item-management-card")]
+    .find((button) => button.dataset.itemId === selectedItemId) || elements.search,
+  onClose: () => {
+    selectedItemId = null;
+    elements.detailsImage.removeAttribute("src");
+    delete elements.detailsImage.dataset.source;
+    elements.detailsImage.alt = "";
+    setDetailsFeedback("");
+  },
+});
+
+function openItemDetails(item, trigger) {
+  if (isChangingItem) return;
+  closeListOptions();
+  selectedItemId = item.id;
+  setDetailsFeedback("");
+  syncItemDetails();
+  detailsDialog.open(trigger);
+}
+
+elements.detailsImage.addEventListener("error", () => {
+  elements.detailsImage.hidden = true;
+  elements.detailsImage.removeAttribute("src");
+  elements.detailsImageFallback.hidden = false;
+});
+
+function createItemCard(item) {
+  const listItem = document.createElement("li");
+  const card = document.createElement("button");
+  const media = document.createElement("span");
+  const image = document.createElement("img");
+  const fallback = document.createElement("span");
+  const content = document.createElement("span");
+  const title = document.createElement("span");
+  const price = document.createElement("span");
+  const status = document.createElement("span");
+
+  listItem.className = "item-management-entry";
+  card.type = "button";
+  card.className = "item-management-card";
+  card.dataset.itemId = item.id;
+  card.dataset.status = item.status;
+  card.setAttribute("aria-label", `Gerenciar presente: ${item.title}. ${formatPrice(item.price)}. ${item.status === "sold" ? "Comprado" : "Disponível"}.`);
+  card.setAttribute("aria-haspopup", "dialog");
+  card.setAttribute("aria-controls", "item-details-dialog");
+  media.className = "item-management-media";
+  image.src = item.image_url;
+  image.alt = `Foto de ${item.title}`;
+  image.loading = "lazy";
+  fallback.className = "item-management-image-fallback";
+  fallback.textContent = "Foto indisponível";
+  fallback.hidden = true;
+  image.addEventListener("error", () => {
+    image.hidden = true;
+    image.removeAttribute("src");
+    fallback.hidden = false;
+  }, { once: true });
+  title.className = "item-management-title";
+  title.textContent = item.title;
+  price.className = "item-price";
+  price.textContent = formatPrice(item.price);
+  status.className = "status-badge";
+  status.dataset.status = item.status;
+  status.textContent = item.status === "sold" ? "Comprado" : "Disponível";
+  content.className = "item-management-content";
+  content.append(status, title, price);
+  media.append(image, fallback);
+  card.append(media, content);
+  card.addEventListener("click", () => openItemDetails(item, card));
+  listItem.append(card);
+  return listItem;
 }
 
 function renderItems(items) {
-  elements.itemsList.replaceChildren();
-  elements.itemsEmptyState.hidden = items.length > 0;
-
-  if (items.length === 0) {
-    elements.itemsEmptyState.textContent = "Nenhum brinquedo cadastrado ainda.";
-    return;
+  currentItems = items;
+  const query = normalizeSearch(elements.search.value);
+  const visibleItems = items.filter((item) => normalizeSearch(item.title).includes(query));
+  elements.itemsList.replaceChildren(...visibleItems.map(createItemCard));
+  elements.itemsEmptyState.hidden = visibleItems.length > 0;
+  elements.clearSearch.hidden = !query;
+  const totalLabel = items.length === 1 ? "presente" : "presentes";
+  elements.resultsCount.textContent = query
+    ? `${visibleItems.length} de ${items.length} ${totalLabel}`
+    : `${items.length} ${totalLabel}`;
+  if (visibleItems.length === 0) {
+    elements.itemsEmptyState.textContent = items.length === 0
+      ? "Nenhum brinquedo cadastrado ainda. Comece em “Adicionar”."
+      : "Nenhum presente encontrado. Tente outro nome ou limpe a busca.";
   }
-
-  for (const item of items) {
-    const listItem = document.createElement("li");
-    const media = document.createElement("div");
-    const image = document.createElement("img");
-    const imageFallback = document.createElement("span");
-    const content = document.createElement("div");
-    const title = document.createElement("h3");
-    const price = document.createElement("p");
-    const status = document.createElement("span");
-    const actions = document.createElement("div");
-    const statusButton = createButton(
-      item.status === "sold" ? "Marcar disponível" : "Marcar comprado",
-    );
-    const deleteButton = createButton("Remover", "button button-danger");
-
-    listItem.className = "item-management-card";
-    media.className = "item-management-media";
-    image.src = item.image_url;
-    image.alt = item.title;
-    image.loading = "lazy";
-    imageFallback.className = "item-management-image-fallback";
-    imageFallback.textContent = "Foto indisponível";
-    imageFallback.hidden = true;
-    image.addEventListener(
-      "error",
-      () => {
-        image.hidden = true;
-        image.alt = `Foto de ${item.title} indisponível`;
-        image.removeAttribute("src");
-        imageFallback.hidden = false;
-      },
-      { once: true },
-    );
-    title.textContent = item.title;
-    price.className = "item-price";
-    price.textContent = formatPrice(item.price);
-    status.className = "status-badge";
-    status.dataset.status = item.status;
-    status.textContent = item.status === "sold" ? "Comprado" : "Disponível";
-    actions.className = "item-management-actions";
-
-    statusButton.addEventListener("click", () => toggleItemStatus(item, statusButton));
-    deleteButton.addEventListener("click", () => removeItem(item, deleteButton));
-
-    actions.append(statusButton, deleteButton);
-    content.className = "item-management-content";
-    content.append(title, price, status, actions);
-    media.append(image, imageFallback);
-    listItem.append(media, content);
-    elements.itemsList.append(listItem);
-  }
+  if (elements.detailsDialog.open) syncItemDetails();
 }
 
 async function loadItems() {
-  elements.itemsEmptyState.hidden = false;
-  elements.itemsEmptyState.textContent = "Carregando brinquedos…";
-
+  const version = ++itemsLoadVersion;
+  if (!hasLoadedItems) {
+    elements.itemsEmptyState.hidden = false;
+    elements.itemsEmptyState.textContent = "Carregando brinquedos…";
+  }
   try {
-    renderItems(await getGiftItems(currentList.id));
+    const items = await getGiftItems(currentList.id);
+    if (version !== itemsLoadVersion) return;
+    hasLoadedItems = true;
+    elements.search.disabled = false;
+    renderItems(items);
   } catch (error) {
-    elements.itemsEmptyState.textContent = "Não foi possível carregar os brinquedos.";
-    setFeedback(error.message || "Erro ao carregar brinquedos.", "error");
+    if (version !== itemsLoadVersion) return;
+    renderItems(currentItems);
+    if (!hasLoadedItems && currentItems.length === 0) {
+      elements.resultsCount.textContent = "";
+      elements.itemsEmptyState.textContent = "Não foi possível carregar os brinquedos. Recarregue a página para tentar novamente.";
+    }
+    setFeedback(
+      "Não foi possível atualizar a lista. Recarregue a página para tentar novamente.",
+      "error",
+    );
   }
 }
 
 async function toggleItemStatus(item, button) {
-  const nextStatus = item.status === "sold" ? "available" : "sold";
+  if (isChangingItem) return;
+  isChangingItem = true;
+  elements.detailsDialog.setAttribute("aria-busy", "true");
   setButtonLoading(button, true, "Salvando…");
-
+  setDetailsFeedback("Atualizando a disponibilidade…");
+  let updated = false;
   try {
-    await updateGiftItemStatus(item.id, nextStatus);
+    const updatedItem = await updateGiftItemStatus(item.id, item.status === "sold" ? "available" : "sold");
+    currentItems = currentItems.map((currentItem) =>
+      currentItem.id === updatedItem.id ? { ...currentItem, status: updatedItem.status } : currentItem,
+    );
+    itemsLoadVersion += 1;
+    renderItems(currentItems);
     setFeedback("Status do brinquedo atualizado.", "success");
-    await loadItems();
+    updated = true;
   } catch (error) {
-    setFeedback(error.message || "Não foi possível atualizar o status.", "error");
+    setFeedback("Não foi possível atualizar o status. Tente novamente.", "error");
+  } finally {
+    isChangingItem = false;
+    elements.detailsDialog.removeAttribute("aria-busy");
     setButtonLoading(button, false);
+    syncItemDetails();
   }
+  if (updated) await loadItems();
 }
 
 async function removeItem(item, button) {
+  if (isChangingItem) return;
+  isChangingItem = true;
   const isConfirmed = await requestConfirmation({
     title: "Remover brinquedo?",
     message: `Remover “${item.title}” da lista? Essa ação não poderá ser desfeita.`,
     confirmLabel: "Remover brinquedo",
   });
+  if (!isConfirmed) {
+    isChangingItem = false;
+    return;
+  }
 
-  if (!isConfirmed) return;
-
-  setButtonLoading(button, true, "Removendo…");
-
+  elements.detailsDialog.setAttribute("aria-busy", "true");
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  setDetailsFeedback("Removendo o brinquedo…");
+  let removed = false;
   try {
     await deleteGiftItem(item.id);
-
+    currentItems = currentItems.filter((currentItem) => currentItem.id !== item.id);
+    itemsLoadVersion += 1;
+    let message = "Brinquedo e foto removidos.";
+    let variant = "success";
     try {
       await removeToyImage(item.image_path);
-      setFeedback("Brinquedo e foto removidos.", "success");
     } catch (storageError) {
-      console.error("O item foi removido, mas a foto não pôde ser apagada.", storageError);
-      setFeedback(
-        "O brinquedo foi removido, mas a foto não pôde ser apagada do Storage.",
-        "error",
-      );
+      message = "O brinquedo foi removido, mas a foto não pôde ser apagada do Storage.";
+      variant = "error";
     }
-
-    await loadItems();
+    detailsDialog.close("removed");
+    renderItems(currentItems);
+    setFeedback(message, variant);
+    removed = true;
   } catch (error) {
-    setFeedback(error.message || "Não foi possível remover o brinquedo.", "error");
-    setButtonLoading(button, false);
+    setFeedback("Não foi possível remover o brinquedo. Tente novamente.", "error");
+  } finally {
+    isChangingItem = false;
+    elements.detailsDialog.removeAttribute("aria-busy");
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
   }
+  if (removed) await loadItems();
 }
+
+elements.detailsToggleStatus.addEventListener("click", () => {
+  const item = getSelectedItem();
+  if (item) toggleItemStatus(item, elements.detailsToggleStatus);
+});
+
+elements.detailsRemove.addEventListener("click", () => {
+  const item = getSelectedItem();
+  if (item) removeItem(item, elements.detailsRemove);
+});
+
+elements.searchForm.addEventListener("submit", (event) => event.preventDefault());
+elements.search.addEventListener("input", () => renderItems(currentItems));
+elements.clearSearch.addEventListener("click", () => {
+  elements.search.value = "";
+  renderItems(currentItems);
+  elements.search.focus({ preventScroll: true });
+});
 
 async function removeList() {
   const isConfirmed = await requestConfirmation({
@@ -346,93 +512,222 @@ async function removeList() {
   }
 }
 
-const imagePicker = createImagePicker({
+const batchEditor = createItemBatchEditor({
   galleryInput: elements.galleryInput,
   cameraInput: elements.cameraInput,
-  preview: elements.photoPreview,
-  previewImage: elements.photoPreviewImage,
-  fileName: elements.photoFileName,
-  fileDetails: elements.photoFileDetails,
-  removeButton: elements.removeSelectedPhoto,
-  onError: (message) => setFeedback(message, "error"),
-  onReady: () => setFeedback("Foto pronta para envio."),
+  container: elements.batchItems,
+  template: elements.batchTemplate,
+  summary: elements.batchSummary,
+  emptyState: elements.batchEmpty,
+  onFeedback: setItemDialogFeedback,
+  onChange: ({ count, preparing }) => {
+    if (isSavingItem) return;
+    elements.submit.disabled = preparing || count === 0;
+    elements.submit.textContent = count === 1 ? "Salvar brinquedo" : "Salvar brinquedos";
+  },
+});
+
+const itemDialog = createAdminDialog({
+  dialog: elements.itemDialog,
+  initialFocus: elements.itemDialog.querySelector(".admin-dialog-close"),
+  canClose: () => !isSavingItem,
+  onCloseBlocked: () => setItemDialogFeedback("Aguarde a conclusão do envio para fechar."),
+  onClose: () => {
+    elements.form.reset();
+    batchEditor.clear();
+    setItemDialogFeedback("");
+  },
+});
+
+elements.openItemDialog.addEventListener("click", () => {
+  if (isSavingItem) return;
+  closeListOptions();
+  elements.form.reset();
+  batchEditor.clear();
+  setItemDialogFeedback("");
+  itemDialog.open(elements.openItemDialog);
 });
 
 elements.form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const imageFile = imagePicker.getFile();
-
-  if (!imageFile) {
-    setFeedback("Escolha ou tire uma foto antes de adicionar o brinquedo.", "error");
+  if (isSavingItem || batchEditor.isPreparing() || !currentList) return;
+  if (!batchEditor.validate()) return;
+  const items = batchEditor.getItems();
+  if (items.length === 0) {
+    setItemDialogFeedback("Escolha ou tire as fotos antes de salvar.", "error");
     return;
   }
 
-  const formData = new FormData(elements.form);
-  const title = formData.get("title");
-  const rawPrice = formData.get("price").trim();
-  const price = rawPrice === "" ? null : Number(rawPrice);
-
-  if (!Number.isFinite(price) && price !== null) {
-    setFeedback("Informe um preço válido ou deixe o campo em branco.", "error");
-    return;
-  }
-
-  let uploadedImage = null;
-  setButtonLoading(elements.submit, true, "Enviando foto…");
-  setFeedback("Otimizando e enviando a foto…");
+  let savedCount = 0;
+  let failedCount = 0;
+  let hiddenBySearch = false;
+  isSavingItem = true;
+  batchEditor.setLocked(true);
+  elements.form.setAttribute("aria-busy", "true");
+  elements.submit.disabled = true;
 
   try {
-    uploadedImage = await uploadToyImage(currentList.id, imageFile);
-    setButtonLoading(elements.submit, true, "Salvando brinquedo…");
-
-    await createGiftItem({
-      listId: currentList.id,
-      title,
-      price,
-      imageUrl: uploadedImage.publicUrl,
-      imagePath: uploadedImage.path,
-    });
-
-    elements.form.reset();
-    imagePicker.clear();
-    setFeedback("Brinquedo adicionado com sucesso.", "success");
-    await loadItems();
-  } catch (error) {
-    if (uploadedImage) {
+    for (const [index, item] of items.entries()) {
+      const progress = `${index + 1} de ${items.length}`;
+      elements.submit.textContent = `Salvando ${progress}…`;
+      setItemDialogFeedback(`Salvando brinquedo ${progress}. Aguarde a conclusão do envio.`);
+      batchEditor.setItemMessage(item.id, "Enviando foto…");
+      let uploadedImage = null;
+      let savedItem;
       try {
-        await removeToyImage(uploadedImage.path);
-      } catch (cleanupError) {
-        console.error("Não foi possível limpar a foto após falha no cadastro.", cleanupError);
+        uploadedImage = await uploadToyImage(currentList.id, item.file);
+        batchEditor.setItemMessage(item.id, "Salvando brinquedo…");
+        savedItem = await createGiftItem({
+          listId: currentList.id,
+          title: item.title,
+          price: item.price,
+          imageUrl: uploadedImage.publicUrl,
+          imagePath: uploadedImage.path,
+        });
+      } catch (error) {
+        failedCount += 1;
+        let message = "Não foi possível salvar este brinquedo. Tente novamente.";
+        if (uploadedImage) {
+          try {
+            await removeToyImage(uploadedImage.path);
+          } catch (cleanupError) {
+            message += " A foto enviada não pôde ser apagada do Storage.";
+          }
+        }
+        batchEditor.setItemMessage(item.id, message, "error");
+        continue;
       }
+
+      // Retira somente itens confirmados, para a próxima tentativa não reenviá-los.
+      batchEditor.markSaved(item.id);
+      currentItems = [savedItem, ...currentItems];
+      itemsLoadVersion += 1;
+      savedCount += 1;
+      hiddenBySearch ||= !normalizeSearch(savedItem.title).includes(normalizeSearch(elements.search.value));
     }
 
-    setFeedback(error.message || "Não foi possível adicionar o brinquedo.", "error");
+    if (savedCount > 0) {
+      renderItems(currentItems);
+      await loadItems();
+    }
+
+    if (failedCount > 0) {
+      const saved = savedCount === 1 ? "1 brinquedo salvo." : `${savedCount} brinquedos salvos.`;
+      const remaining = failedCount === 1 ? "1 não foi salvo." : `${failedCount} não foram salvos.`;
+      setItemDialogFeedback(`${saved} ${remaining} Confira os itens restantes e tente novamente.`, "error");
+    } else {
+      itemDialog.close("saved");
+      const message = savedCount === 1 ? "Brinquedo salvo com sucesso." : `${savedCount} brinquedos salvos com sucesso.`;
+      setFeedback(hiddenBySearch ? `${message} Limpe a busca para ver todos.` : message, "success");
+    }
   } finally {
-    setButtonLoading(elements.submit, false);
+    isSavingItem = false;
+    elements.form.removeAttribute("aria-busy");
+    batchEditor.setLocked(false);
+  }
+});
+
+function closeListOptions(returnFocus = false) {
+  elements.optionsMenu.hidden = true;
+  elements.optionsToggle.setAttribute("aria-expanded", "false");
+  if (returnFocus) elements.optionsToggle.focus({ preventScroll: true });
+}
+
+elements.optionsToggle.addEventListener("click", () => {
+  const opening = elements.optionsMenu.hidden;
+  elements.optionsMenu.hidden = !opening;
+  elements.optionsToggle.setAttribute("aria-expanded", String(opening));
+  if (opening) {
+    elements.shareFeedback.hidden = true;
+    elements.shareLinkFallback.hidden = true;
+    elements.openPublicList.focus();
+  }
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (!elements.listOptions.contains(event.target)) closeListOptions();
+});
+
+elements.listOptions.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !elements.optionsMenu.hidden) {
+    event.preventDefault();
+    closeListOptions(true);
+  }
+});
+
+elements.listOptions.addEventListener("focusout", (event) => {
+  // No toque, o foco pode se perder sem outro alvo antes de o clique ocorrer.
+  const nextFocusedElement = event.relatedTarget;
+  if (nextFocusedElement && !elements.copyPublicLink.disabled && !elements.listOptions.contains(nextFocusedElement)) {
+    closeListOptions();
   }
 });
 
 elements.copyPublicLink.addEventListener("click", async () => {
+  if (elements.copyPublicLink.disabled || !currentList) return;
   const publicUrl = getPublicListUrl(currentList.public_slug);
-  setButtonLoading(elements.copyPublicLink, true, "Copiando…");
+  const hasNativeShare = typeof navigator.share === "function";
+  setButtonLoading(elements.copyPublicLink, true, hasNativeShare ? "Compartilhando…" : "Copiando…");
+  elements.shareFeedback.hidden = false;
+  elements.shareFeedback.textContent = hasNativeShare ? "Abrindo as opções de compartilhamento…" : "Copiando o link…";
+  elements.shareLinkFallback.hidden = true;
 
   try {
+    if (hasNativeShare) {
+      try {
+        await navigator.share({
+          title: `Lista de presentes de ${currentList.child_name} | Happy Kids`,
+          url: publicUrl,
+        });
+        closeListOptions(true);
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") {
+          elements.shareFeedback.textContent = "Compartilhamento cancelado.";
+          return;
+        }
+      }
+    }
+
     await navigator.clipboard.writeText(publicUrl);
-    setFeedback("Link público copiado. Já pode enviar pelo WhatsApp.", "success");
+    elements.shareFeedback.textContent = "Link copiado! Agora é só enviar aos convidados.";
   } catch (error) {
-    setFeedback(`Não foi possível copiar automaticamente. Copie este link: ${publicUrl}`, "error");
+    elements.shareFeedback.textContent = "Copie o endereço abaixo para compartilhar a lista.";
+    elements.shareLinkFallback.value = publicUrl;
+    elements.shareLinkFallback.hidden = false;
+    if (!elements.optionsMenu.hidden) {
+      elements.shareLinkFallback.focus();
+      elements.shareLinkFallback.select();
+    }
   } finally {
     setButtonLoading(elements.copyPublicLink, false);
+    if (!elements.optionsMenu.hidden && elements.shareLinkFallback.hidden) elements.copyPublicLink.focus();
   }
 });
 
 elements.deleteList.addEventListener("click", () => {
+  closeListOptions(true);
   removeList();
+});
+
+elements.openPublicList.addEventListener("click", () => {
+  window.setTimeout(() => closeListOptions(true), 0);
 });
 
 async function initialize() {
   if (!isSupabaseConfigured()) {
     setFeedback("Configure o Supabase antes de gerenciar uma lista.", "error");
+    return;
+  }
+
+  if (supabaseInitializationError) {
+    elements.listName.textContent = "Lista indisponível";
+    elements.listDate.textContent = "Verifique sua conexão e recarregue a página.";
+    setFeedback(
+      "Não foi possível iniciar a conexão. Verifique sua internet e recarregue a página.",
+      "error",
+      0,
+    );
     return;
   }
 
@@ -452,6 +747,7 @@ async function initialize() {
     elements.listName.textContent = `Lista de ${currentList.child_name}`;
     elements.listDate.textContent = `Evento: ${formatDate(currentList.event_date)}`;
     elements.openPublicList.href = getPublicListUrl(currentList.public_slug);
+    elements.openPublicList.hidden = false;
     elements.management.hidden = false;
     setFeedback("Lista carregada.", "success");
     await loadItems();

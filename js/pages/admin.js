@@ -1,6 +1,8 @@
 import { isSupabaseConfigured } from "../config.js";
+import { supabaseInitializationError } from "../supabase-client.js";
 import { getCurrentSession, signInWithPassword, signOut } from "../services/auth-service.js";
-import { createGiftList, getGiftLists } from "../services/lists-service.js";
+import { createGiftList, getGiftLists, updateGiftList } from "../services/lists-service.js";
+import { createAdminDialog } from "../ui/admin-dialog.js";
 
 const elements = {
   feedback: document.querySelector("#admin-feedback"),
@@ -12,10 +14,107 @@ const elements = {
   signOutButton: document.querySelector("#sign-out-button"),
   newListForm: document.querySelector("#new-list-form"),
   newListSubmit: document.querySelector("#new-list-submit"),
+  newListDialog: document.querySelector("#new-list-dialog"),
+  newListFeedback: document.querySelector("#new-list-feedback"),
+  openNewList: document.querySelector("#open-new-list"),
+  childName: document.querySelector("#child-name"),
+  eventDate: document.querySelector("#event-date"),
+  searchForm: document.querySelector("#list-search-form"),
+  filters: document.querySelector("#list-filters"),
+  search: document.querySelector("#list-search"),
+  period: document.querySelector("#list-period"),
+  customDateField: document.querySelector("#custom-list-date"),
+  periodDate: document.querySelector("#list-period-date"),
+  resultsCount: document.querySelector("#list-results-count"),
+  clearFilters: document.querySelector("#clear-list-filters"),
   listsList: document.querySelector("#lists-list"),
   emptyState: document.querySelector("#lists-empty-state"),
+  editDialog: document.querySelector("#edit-list-dialog"),
+  editForm: document.querySelector("#edit-list-form"),
+  editName: document.querySelector("#edit-child-name"),
+  editDate: document.querySelector("#edit-event-date"),
+  editSubmit: document.querySelector("#edit-list-submit"),
+  editFeedback: document.querySelector("#edit-list-feedback"),
 };
 
+let currentLists = [];
+let editingList = null;
+let isSavingList = false;
+let isCreatingList = false;
+let hasLoadedLists = false;
+let listLoadVersion = 0;
+
+function setNewListFeedback(message, variant = "neutral") {
+  elements.newListFeedback.textContent = message;
+  elements.newListFeedback.hidden = !message;
+  elements.newListFeedback.dataset.variant = variant;
+}
+
+const newListDialog = createAdminDialog({
+  dialog: elements.newListDialog,
+  initialFocus: elements.childName,
+  canClose: () => !isCreatingList,
+  onCloseBlocked: () => setNewListFeedback("Aguarde a conclusão da criação para fechar."),
+  onClose: () => {
+    elements.newListForm.reset();
+    setNewListFeedback("");
+  },
+});
+
+function setEditFeedback(message, variant = "neutral") {
+  elements.editFeedback.textContent = message;
+  elements.editFeedback.hidden = !message;
+  elements.editFeedback.dataset.variant = variant;
+}
+
+const editDialog = createAdminDialog({
+  dialog: elements.editDialog,
+  initialFocus: elements.editName,
+  canClose: () => !isSavingList,
+  onCloseBlocked: () => setEditFeedback("Aguarde a conclusão do salvamento para fechar."),
+  getReturnFocus: () => [...elements.listsList.querySelectorAll(".list-edit-button")]
+    .find((button) => button.dataset.listId === editingList?.id) || elements.search,
+  onClose: () => {
+    editingList = null;
+    elements.editForm.reset();
+    setEditFeedback("");
+  },
+});
+
+function openEditList(list, trigger) {
+  if (isSavingList) return;
+  editingList = list;
+  elements.editForm.reset();
+  elements.editName.value = list.child_name;
+  elements.editDate.value = list.event_date;
+  setEditFeedback("");
+  editDialog.open(trigger);
+}
+
+function createEditButton(list) {
+  const button = document.createElement("button");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  button.type = "button";
+  button.className = "list-edit-button";
+  button.dataset.listId = list.id;
+  button.title = "Editar nome e data";
+  button.setAttribute("aria-label", `Editar nome e data da lista de ${list.child_name}`);
+  button.setAttribute("aria-haspopup", "dialog");
+  button.setAttribute("aria-controls", "edit-list-dialog");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.7");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", "m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15v5Z");
+  svg.append(path);
+  button.append(svg);
+  button.addEventListener("click", () => openEditList(list, button));
+  return button;
+}
 
 let feedbackTimeoutId = null;
 function setFeedback(message, variant = "neutral", duration = 2000) {
@@ -85,27 +184,76 @@ function getAdminListUrl(id) {
   return url.href;
 }
 
-function renderGiftLists(lists) {
-  elements.listsList.replaceChildren();
-  elements.emptyState.hidden = lists.length > 0;
+function normalizeSearch(value) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR").trim().replace(/\s+/g, " ");
+}
 
-  if (lists.length === 0) {
-    elements.emptyState.textContent = "Nenhuma lista criada ainda.";
+function toLocalDateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function getVisibleLists(lists) {
+  const query = normalizeSearch(elements.search.value);
+  const dateQuery = query.match(/^(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{4}))?$/);
+  const today = new Date();
+  const todayKey = toLocalDateKey(today);
+  const lastDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6);
+  const lastDayKey = toLocalDateKey(lastDay);
+
+  return lists.filter((list) => {
+    const [year, month, day] = list.event_date.split("-");
+    const matchesSearch = !query || (dateQuery
+      ? Number(day) === Number(dateQuery[1]) && Number(month) === Number(dateQuery[2]) &&
+        (!dateQuery[3] || year === dateQuery[3])
+      : normalizeSearch(`${list.child_name} ${formatDate(list.event_date)} ${day}/${month}/${year} ${list.event_date}`).includes(query));
+    const matchesPeriod = elements.period.value === "all" ||
+      (elements.period.value === "next-seven" && list.event_date >= todayKey && list.event_date <= lastDayKey) ||
+      (elements.period.value === "this-month" && list.event_date.slice(0, 7) === todayKey.slice(0, 7)) ||
+      (elements.period.value === "custom" && (!elements.periodDate.value || list.event_date === elements.periodDate.value));
+    return matchesSearch && matchesPeriod;
+  });
+}
+
+function renderGiftLists(lists) {
+  currentLists = lists;
+  const visibleLists = getVisibleLists(lists);
+  const hasFilters = Boolean(elements.search.value.trim()) || elements.period.value !== "all";
+  elements.listsList.replaceChildren();
+  elements.emptyState.hidden = visibleLists.length > 0;
+  elements.clearFilters.hidden = !hasFilters;
+  elements.resultsCount.textContent = hasFilters
+    ? `${visibleLists.length} de ${lists.length} listas`
+    : `${lists.length} ${lists.length === 1 ? "lista" : "listas"}`;
+
+  if (visibleLists.length === 0) {
+    elements.emptyState.textContent = lists.length === 0
+      ? "Nenhuma lista criada ainda. Comece em “Nova lista”."
+      : "Nenhuma lista encontrada. Tente outro nome ou data, ou limpe os filtros.";
     return;
   }
 
-  for (const list of lists) {
+  for (const list of visibleLists) {
     const item = document.createElement("li");
     const details = document.createElement("div");
     const name = document.createElement("strong");
-    const date = document.createElement("p");
+    const date = document.createElement("time");
+    const itemCount = document.createElement("p");
     const actions = document.createElement("div");
     const manageLink = document.createElement("a");
     const publicLink = document.createElement("a");
 
+    details.className = "list-summary-details";
     name.textContent = list.child_name;
     date.className = "panel-description";
+    date.dateTime = list.event_date;
     date.textContent = formatDate(list.event_date);
+    itemCount.className = "list-item-count";
+    const count = list.item_count;
+    itemCount.textContent = !Number.isSafeInteger(count) || count < 0
+      ? "Quantidade de brinquedos indisponível"
+      : count === 0 ? "Lista sem brinquedos"
+        : `Lista com ${count} ${count === 1 ? "brinquedo" : "brinquedos"}`;
     actions.className = "list-summary-actions";
     manageLink.href = getAdminListUrl(list.id);
     manageLink.textContent = "Gerenciar";
@@ -114,21 +262,28 @@ function renderGiftLists(lists) {
     publicLink.target = "_blank";
     publicLink.rel = "noopener noreferrer";
 
-    details.append(name, date);
+    details.append(name, date, itemCount);
     actions.append(manageLink, publicLink);
-    item.append(details, actions);
+    item.append(details, actions, createEditButton(list));
     elements.listsList.append(item);
   }
 }
 
 async function loadGiftLists() {
+  const version = ++listLoadVersion;
+  elements.filters.disabled = true;
   elements.emptyState.hidden = false;
   elements.emptyState.textContent = "Carregando listas…";
 
   try {
-    renderGiftLists(await getGiftLists());
+    const lists = await getGiftLists();
+    if (version !== listLoadVersion) return;
+    hasLoadedLists = true;
+    renderGiftLists(lists);
+    elements.filters.disabled = false;
   } catch (error) {
-    elements.emptyState.textContent = "Não foi possível carregar as listas.";
+    if (version !== listLoadVersion) return;
+    elements.emptyState.textContent = "Não foi possível carregar as listas. Recarregue a página para tentar novamente.";
     setFeedback(error.message, "error");
   }
 }
@@ -140,6 +295,10 @@ async function showDashboard(session) {
   setFeedback("Administração liberada.", "success");
   await loadGiftLists();
 }
+
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted && !elements.dashboard.hidden) loadGiftLists();
+});
 
 function showLogin(message = "Entre para administrar as listas.") {
   elements.dashboard.hidden = true;
@@ -170,27 +329,126 @@ elements.loginForm.addEventListener("submit", async (event) => {
   }
 });
 
+elements.openNewList.addEventListener("click", () => {
+  if (isCreatingList) return;
+  elements.newListForm.reset();
+  setNewListFeedback("");
+  newListDialog.open(elements.openNewList);
+});
+
+elements.searchForm.addEventListener("submit", (event) => event.preventDefault());
+elements.search.addEventListener("input", () => renderGiftLists(currentLists));
+elements.period.addEventListener("change", () => {
+  const choosingDate = elements.period.value === "custom";
+  elements.customDateField.hidden = !choosingDate;
+  if (!choosingDate) elements.periodDate.value = "";
+  renderGiftLists(currentLists);
+  if (choosingDate) {
+    elements.periodDate.focus({ preventScroll: true });
+    try {
+      elements.periodDate.showPicker?.();
+    } catch {
+      // O campo continua disponível se o navegador exigir um toque direto para abrir o calendário.
+    }
+  }
+});
+elements.periodDate.addEventListener("change", () => renderGiftLists(currentLists));
+elements.clearFilters.addEventListener("click", () => {
+  elements.search.value = "";
+  elements.period.value = "all";
+  elements.periodDate.value = "";
+  elements.customDateField.hidden = true;
+  renderGiftLists(currentLists);
+  elements.search.focus({ preventScroll: true });
+});
+
+function getValidatedListValues(form, nameInput, dateInput, onError) {
+  if (!form.reportValidity()) return null;
+  const childName = nameInput.value.trim();
+  const eventDate = dateInput.value;
+  if (childName.length < 2 || childName.length > 100) {
+    onError("Informe um nome entre 2 e 100 caracteres.", "error");
+    nameInput.focus();
+    return null;
+  }
+  const parsedDate = new Date(`${eventDate}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate) ||
+      Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== eventDate) {
+    onError("Informe uma data válida para o evento.", "error");
+    dateInput.focus();
+    return null;
+  }
+  return { childName, eventDate };
+}
+
 elements.newListForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const formData = new FormData(elements.newListForm);
-  const childName = formData.get("childName");
-  const eventDate = formData.get("eventDate");
+  if (isCreatingList) return;
+  const values = getValidatedListValues(elements.newListForm, elements.childName, elements.eventDate, setNewListFeedback);
+  if (!values) return;
+  let shouldReloadLists = false;
 
+  isCreatingList = true;
+  elements.newListForm.setAttribute("aria-busy", "true");
   setButtonLoading(elements.newListSubmit, true, "Criando…");
-  setFeedback("Criando a lista…");
+  setNewListFeedback("Criando a lista…");
 
   try {
-    const list = await createGiftList({ childName, eventDate });
-    elements.newListForm.reset();
-    setFeedback(`Lista de ${list.child_name} criada com sucesso.`, "success");
-    await loadGiftLists();
-  } catch (error) {
+    const list = await createGiftList(values);
+    if (hasLoadedLists) {
+      listLoadVersion += 1;
+      renderGiftLists([list, ...currentLists]);
+      elements.filters.disabled = false;
+    } else {
+      shouldReloadLists = true;
+    }
+    newListDialog.close("saved");
+    const isVisible = getVisibleLists([list]).length > 0;
     setFeedback(
+      isVisible ? `Lista de ${list.child_name} criada com sucesso.`
+        : `Lista de ${list.child_name} criada. Limpe os filtros para encontrá-la.`,
+      "success", 5000,
+    );
+  } catch (error) {
+    setNewListFeedback(
       "Não foi possível criar a lista. Verifique se esta conta foi cadastrada como vendedora.",
       "error",
     );
   } finally {
+    isCreatingList = false;
+    elements.newListForm.removeAttribute("aria-busy");
     setButtonLoading(elements.newListSubmit, false);
+  }
+
+  if (shouldReloadLists) await loadGiftLists();
+});
+
+elements.editForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!editingList || isSavingList) return;
+  const values = getValidatedListValues(elements.editForm, elements.editName, elements.editDate, setEditFeedback);
+  if (!values) return;
+
+  isSavingList = true;
+  elements.editForm.setAttribute("aria-busy", "true");
+  setButtonLoading(elements.editSubmit, true, "Salvando…");
+  setEditFeedback("Salvando as alterações…");
+
+  try {
+    const updatedList = await updateGiftList(editingList.id, values);
+    listLoadVersion += 1;
+    renderGiftLists(currentLists.map((list) =>
+      list.id === updatedList.id ? { ...list, ...updatedList } : list,
+    ));
+    elements.filters.disabled = false;
+    editDialog.close("saved");
+    setFeedback("Nome e data atualizados com sucesso.", "success");
+  } catch (error) {
+    setEditFeedback("Não foi possível salvar. Verifique sua conexão e tente novamente.", "error");
+  } finally {
+    isSavingList = false;
+    elements.editForm.removeAttribute("aria-busy");
+    setButtonLoading(elements.editSubmit, false);
   }
 });
 
@@ -210,6 +468,16 @@ elements.signOutButton.addEventListener("click", async () => {
 async function initialize() {
   if (!isSupabaseConfigured()) {
     showLogin("Configure a URL e a chave pública do Supabase primeiro.");
+    return;
+  }
+
+  if (supabaseInitializationError) {
+    elements.loginSubmit.disabled = true;
+    setFeedback(
+      "Não foi possível iniciar a conexão. Verifique sua internet e recarregue a página.",
+      "error",
+      0,
+    );
     return;
   }
 

@@ -1,0 +1,264 @@
+# Lista de Presentes — Happy Kids
+
+## Etapa atual
+
+Aplicação estática em HTML5, CSS puro e JavaScript ES6+ com módulos, sem
+framework, bundler ou instalação de dependências. Usa o SDK do Supabase v2 via
+CDN e as fontes Fredoka e Nunito pelo Google Fonts.
+
+O código contém login e saída de vendedoras, criação, edição de nome/data e listagem de listas,
+cadastro de brinquedos com foto, alteração de disponibilidade, exclusão de
+itens e listas, cópia do link público, catálogo e galeria com WhatsApp.
+
+Este estado foi conferido em **20/10/2026** por leitura e testes no navegador.
+As gravações administrativas foram simuladas; ainda precisam ser validadas com
+uma conta de vendedora no ambiente real. O catálogo foi consultado por suas RPCs públicas.
+Consulte o [mapa do projeto](MAPA-PROJETO.md) para arquivos, dados e fluxos, e
+o [AGENTS.md](AGENTS.md) para regras de colaboração e requisitos do produto.
+
+## Páginas e execução local
+
+Sirva a pasta por HTTP usando um servidor de arquivos estáticos, como o
+Live Server do VS Code. Abra o endereço e a porta informados pelo servidor.
+Evite abrir os HTMLs por `file://`, pois as páginas usam módulos JavaScript.
+
+| Página | Função |
+| --- | --- |
+| `index.html` | Apresentação e acesso à administração |
+| `admin.html` | Login, saída, busca/filtro de listas, criação em diálogo e edição de nome/data pelo lápis de cada cartão |
+| `admin-list.html?id=UUID` | Busca e grade de brinquedos, ações em diálogo e compartilhamento de uma lista |
+| `lista.html?lista=SLUG` | Catálogo público; slug hexadecimal de 32 caracteres |
+
+Os links com UUID e slug são gerados pela administração. O catálogo usa apenas
+as RPCs `get_public_gift_list` e `get_public_gift_items`, sem leitura direta das
+tabelas. Listas sem itens, inexistentes e erros de carregamento têm mensagens
+próprias.
+
+## Publicação
+
+O arquivo `publicacao.zip` reúne somente os 24 arquivos usados pelo site:
+quatro HTMLs, cinco folhas CSS, 14 módulos JavaScript e `favicon.svg`, usado
+como favicon nas quatro páginas. Ele incorpora a imagem original `nuvem.png`
+em uma área quadrada transparente, centralizada e sem alterar a proporção.
+Um recorte no SVG oculta o fragmento de letra solto na lateral da imagem.
+O PNG original fica na pasta de trabalho para manutenção. Extraia o pacote
+e envie para a hospedagem estática, preservando as pastas `css/` e `js/` e
+deixando `index.html` na raiz publicada. Use HTTPS. Não há etapa de build.
+
+O SDK do Supabase e as fontes são carregados de CDNs; as fotos vêm do Storage.
+O funcionamento depende de acesso à internet e do ambiente Supabase configurado.
+Git, documentação e SQL foram mantidos na pasta de trabalho para manutenção,
+mas ficam fora do pacote. Os rollbacks e arquivos locais sem uso foram removidos
+conforme solicitado. Após futuras alterações no site, gere novamente o pacote
+antes de publicar, usando os quatro HTMLs, `favicon.svg` e as pastas `css/` e `js/`
+atualizados.
+
+## Encontrar e criar listas
+
+Na área “Suas listas”, a busca aceita nome sem diferenciar maiúsculas e acentos,
+datas como `25/10` ou `25/10/2026` e datas no formato `2026-10-25`. O filtro de
+período combina com a busca: todas as datas, próximos sete dias (hoje e os seis
+seguintes), mês atual ou “Escolher data…”, considerando a data local do aparelho
+e a data do evento.
+O contador mostra os resultados e “Limpar” restaura a visão completa.
+O campo de busca não tem placeholder. O seletor de período tem altura de
+3rem (48px com a fonte padrão), fonte de 16px e largura de 100%, inclusive no
+celular; a seta do seletor é desenhada em SVG e a escolha continua nativa.
+
+“Escolher data…” revela o campo “Data do evento” e abre o calendário do navegador.
+A data fica visível no campo e filtra pelo dia, mês e ano exatos, junto da busca
+por nome. Sem escolher um dia, as listas continuam visíveis. “Limpar” apaga a
+data e volta a todas as datas; selecionar outro período também limpa o campo.
+Se o calendário não abrir automaticamente, o campo continua disponível para
+digitação ou abertura pelo ícone de calendário.
+
+“Nova lista” abre um diálogo com nome e data. Cancelar descarta o rascunho;
+erros preservam os campos; durante o envio o fechamento fica bloqueado. A criação
+usa o serviço existente e atualiza os cartões após a resposta do Supabase. Os
+filtros ativos são mantidos, com aviso quando ocultarem a lista recém-criada.
+O botão de abertura usa fundo branco, borda discreta e texto neutro.
+
+A grade administrativa mostra uma coluna no celular, duas a partir de
+48rem e três a partir de 64rem. Os nomes continuam completos e as ações mantêm
+área de toque confortável.
+
+Os cartões de aniversariantes usam ações em tons neutros e uma prévia abaixo da
+data: “Lista sem brinquedos”, “Lista com 1 brinquedo” ou “Lista com N brinquedos”.
+A quantidade inclui todos os brinquedos cadastrados, disponíveis e comprados.
+Ela vem junto da leitura das listas, sem carregar fotos ou consultar cada cartão
+separadamente. Quando a contagem não está disponível, isso é informado em vez
+de mostrar zero. Ao voltar para a página pelo histórico do navegador, os dados
+são atualizados. Uma lista recém-criada começa com zero brinquedos.
+
+## Configurar o Supabase
+
+A URL do projeto e uma chave **Publishable** já estão preenchidas em
+`js/config.js`. Confirme que pertencem ao ambiente pretendido; a verificação
+local de formato não testa a conexão nem as permissões. A chave `anon` legada
+também é aceita pelo código. Nunca use `service_role` no navegador.
+
+O [guia do Supabase](supabase/SETUP.md) descreve o schema local, as políticas,
+o bucket `toys_images`, a migração de `image_path` para bases antigas e o
+cadastro manual de uma conta com perfil `seller`. A aplicação desses arquivos
+no ambiente remoto ainda precisa ser confirmada.
+
+## Gerenciar presentes
+
+`admin-list.html` mostra os presentes em cartões com foto 4:3, nome, preço e
+status. A grade começa com duas colunas, passa a três em 38rem e quatro em 64rem.
+Nomes longos aparecem em até duas linhas no cartão e completos no diálogo.
+
+A busca por nome ignora acentos, maiúsculas e espaços repetidos. Ela usa a
+coleção já carregada, mostra a quantidade encontrada e oferece “Limpar”. Busca
+sem resultados, lista vazia, falha de leitura e imagem indisponível têm estados
+distintos. A busca permanece aplicada após cadastro, remoção e mudança de status.
+
+Clique, Enter ou espaço no cartão abrem o diálogo com foto maior e as ações
+“Marcar comprado”/“Marcar disponível” e “Remover brinquedo”. Alterações visuais
+aguardam a confirmação do banco; a remoção mantém uma segunda confirmação.
+No rodapé fica somente a ação de disponibilidade. A remoção usa uma lixeira
+minimalista no canto superior direito, ao lado de fechar, com rótulo acessível.
+Durante a operação, o diálogo fica aberto. Ao fechar, foco e rolagem são
+restaurados; após remover, o foco volta à busca.
+
+Os três pontinhos no canto de “Presentes da lista” abrem “Ver Lista”, com
+aparência neutra, seta SVG para a direita e abertura em nova aba, e
+“Compartilhar lista”, que abre o compartilhamento nativo do aparelho quando
+disponível. Compartilha o link público e o nome da criança. Cancelar apenas
+restaura o botão, sem copiar o link automaticamente. Sem suporte ou em falha
+de abertura, tenta copiar o link; se a cópia falhar, mostra o endereço para
+cópia manual. O recurso nativo requer um navegador compatível e contexto
+seguro, como HTTPS.
+O cabeçalho apresenta somente o nome e a data da criança.
+“Excluir lista” é a última opção do menu, separada visualmente do compartilhamento.
+Ela abre a confirmação existente; a seção de exclusão no rodapé foi removida.
+As três opções usam texto neutro e hover cinza, sem cores de marca. O texto
+de ajuda permanente abaixo de compartilhar foi removido; retornos da ação e
+o campo de cópia manual aparecem somente quando necessários.
+
+O menu permanece aberto quando um toque apenas remove o foco, sem indicar
+outro elemento. Isso permite que o clique da opção seja recebido no celular.
+Toque fora, foco em outro controle e Esc continuam fechando o menu. A opção
+de visualizar usa o link nativo em nova aba antes de fechar o menu.
+Em telas curtas, as opções ficam acima das mensagens temporárias para que elas
+não bloqueiem o toque.
+
+## Fotos e WhatsApp
+
+- “Adicionar”, na gestão da lista, abre um diálogo amplo com rolagem interna e
+  ações no rodapé. Cancelar descarta o cadastro e limpa a prévia; falhas de envio
+  mantêm os campos e a foto para tentar novamente. O fechamento fica bloqueado
+  durante o envio.
+- O cadastro exige uma foto e oferece câmera ou galeria. Há prévia e remoção
+  antes do envio; um novo arquivo pode ser escolhido pelos mesmos seletores.
+- O cliente aceita arquivos de origem até 15 MiB e tenta decodificá-los como
+  imagem. Otimiza imagens com lado maior acima de 1.600 px, tamanho acima de
+  5 MiB ou MIME fora de JPEG/PNG/WebP, convertendo para JPEG com qualidade 0,82.
+  A saída otimizada deve ter até 10 MiB, limite também previsto no bucket.
+- O envio grava primeiro a foto e depois o brinquedo com `image_url` e
+  `image_path`. Se a gravação falhar, tenta remover o upload. Após sucesso,
+  formulário e prévia são limpos. Exclusões removem registros e depois tentam
+  limpar as fotos; falhas de remoção no Storage são informadas na interface.
+- `STORE_WHATSAPP_NUMBER`, em `js/config.js`, já contém um número. Confirme o
+  destino comercial antes de divulgar o catálogo. O código aceita de 8 a
+  15 dígitos; número vazio ou fora desse formato oculta o CTA.
+- O WhatsApp aparece somente na galeria e para itens disponíveis. A mensagem
+  contém saudação, criança, brinquedo e preço quando houver. Abrir a conversa
+  não reserva o item nem registra venda; a vendedora marca a compra na
+  administração após confirmar com o cliente.
+
+## Limitações conhecidas
+
+- O cartão inteiro abre a galeria por clique ou teclado; faltam o botão
+  “Ver foto ampliada” e o CTA de WhatsApp no cartão previstos no AGENTS.md.
+- A mensagem do WhatsApp ainda não inclui o link da lista.
+- O HTML exige preço no cadastro, embora JavaScript e SQL aceitem valor vazio.
+- Falhas na otimização da foto descartam a seleção, sem fallback para o
+  original. Não há botão com o rótulo “Trocar foto”.
+- O schema publica listas por padrão (`is_published = true`); a administração
+  não oferece um controle para publicar ou despublicar.
+- A conformidade visual integral com os tokens e a acessibilidade precisam de
+  revisão contínua. Os diálogos administrativos foram testados em seis tamanhos
+  de tela, com teclado, foco, cancelamento, sucesso e falhas simuladas. Não há
+  suíte de testes automatizados no repositório.
+
+## Verificações realizadas
+
+Após a limpeza, os 23 arquivos do site e suas cópias dentro do ZIP foram
+comparados por SHA-256 com o estado anterior: nenhum foi alterado. As referências
+locais e os links da documentação foram conferidos, e os 14 módulos JavaScript
+passaram pela verificação de sintaxe. Isso valida a limpeza e o pacote; não
+substitui a validação das operações autenticadas no Supabase real.
+
+Busca, períodos e criação foram testados com 15 listas simuladas em oito tamanhos
+de tela, incluindo combinação de filtros, virada do ano e falhas de gravação.
+As gravações autenticadas no ambiente real continuam pendentes.
+
+A gestão de presentes foi conferida em sete tamanhos de tela com fotos públicas
+de teste e operações administrativas simuladas, incluindo busca, teclado,
+confirmações, falhas de gravação/remoção e cópia do link. Não houve alterações
+reais de disponibilidade, cadastros ou exclusões nesses testes.
+
+O visual neutro e a prévia de quantidade foram conferidos em cinco tamanhos de
+tela com dados simulados: zero, um, vários, mais de mil itens, itens comprados,
+falha de contagem e atualização ao voltar à página. A contagem com a conta de
+vendedora no Supabase real ainda precisa ser confirmada.
+
+O filtro de data foi conferido no Chrome em cinco tamanhos de tela, incluindo
+abertura do calendário nativo, busca combinada, troca de ano, cancelamento,
+limpeza e fallback do campo. O filtro usa os dados já carregados, sem novas
+consultas ao Supabase.
+
+## Identidade visual prioritária
+
+Toda cor e tipografia de marca deve usar exclusivamente os tokens definidos no
+`:root` de `css/base.css`. Não altere seus nomes, valores ou famílias sem
+autorização explícita, nem crie outra paleta ou tipografia de marca.
+
+```css
+:root {
+  --logo-rosa: #d73d6f;
+  --logo-laranja: #f66a09;
+  --logo-azul: #24b1a1;
+  --logo-verde: #7CBc42;
+  --fonte-titulos: 'Fredoka', sans-serif;
+  --fonte-textos: 'Nunito', sans-serif;
+}
+```
+
+Use Fredoka em títulos, preços e chamadas de destaque; use Nunito nos demais
+textos da interface.
+
+Conforme a preferência visual solicitada, os controles não exibem contornos
+externos, `outline-offset` ou halos de foco ao clicar, tocar ou navegar com Tab.
+As bordas normais dos campos são mantidas.
+
+## Limites de alteração
+
+Pedidos para adicionar funções, ajustar a interface ou mudar o visual não
+autorizam alterações nas regras de negócio, banco de dados, Supabase, RLS ou
+Storage. Esses elementos devem permanecer intactos, salvo autorização explícita
+para esse escopo.
+
+## Estrutura
+
+- `css/`: estilos globais, de layout, de componentes e específicos de página.
+- `js/config.js`: configuração pública do Supabase, bucket e WhatsApp comercial.
+- `js/supabase-client.js`: cria uma única conexão reutilizável com o Supabase.
+- `js/pages/`: controla o comportamento específico de cada página.
+- `js/services/`: encapsula operações de autenticação, banco, RPC e Storage,
+  sem manipular a tela.
+- `js/ui/`: implementa seleção de fotos, cartões e galeria, sem fazer consultas.
+- `supabase/`: contém o SQL do banco, políticas RLS, Storage e o guia de
+  execução no painel do Supabase.
+- `README.md`, `MAPA-PROJETO.md` e `AGENTS.md`: documentação de uso,
+  arquitetura e regras de colaboração.
+- `publicacao.zip`: pacote do site para hospedagem, sem material de manutenção.
+
+## Verificação antes de uso externo
+
+Confirme no ambiente real o schema, a migração quando aplicável, as políticas
+RLS, as RPCs, o bucket e o perfil de vendedora. Teste login, criação de lista,
+envio de foto, mudança de status, exclusões e o link público. Confira também
+galeria, teclado, gesto de deslizar, destino do WhatsApp e telas estreitas e
+largas. A presença da configuração no código não comprova esses resultados.

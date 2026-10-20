@@ -1,4 +1,5 @@
 import { STORE_WHATSAPP_NUMBER, isSupabaseConfigured } from "../config.js";
+import { supabaseInitializationError } from "../supabase-client.js";
 import { getPublicGiftItems, getPublicGiftList } from "../services/public-lists-service.js";
 import { createPublicGallery } from "../ui/public-gallery.js";
 import { createGiftItemCard, formatPrice } from "../ui/item-card.js";
@@ -97,6 +98,17 @@ async function initialize() {
     setStatus(
       "Lista indisponível",
       "A conexão da lista ainda não foi configurada. Tente novamente mais tarde.",
+      "error",
+    );
+    return;
+  }
+
+  if (supabaseInitializationError) {
+    elements.title.textContent = "Lista indisponível";
+    elements.eventDate.textContent = "Verifique sua conexão e recarregue a página.";
+    setStatus(
+      "Não foi possível carregar a lista",
+      "Não foi possível iniciar a conexão. Verifique sua internet e recarregue a página.",
       "error",
     );
     return;

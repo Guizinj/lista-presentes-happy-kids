@@ -1,56 +1,132 @@
 # Configuração do banco e segurança
 
-## 1. Executar o schema
+Este guia descreve os arquivos SQL e o cliente presentes no repositório em
+20/10/2026. Não confirma que o ambiente remoto já recebeu essa configuração.
+Nenhum SQL foi executado durante a atualização desta documentação.
 
-1. No painel do Supabase, abra **SQL Editor**.
-2. Crie uma nova consulta.
-3. Copie todo o conteúdo de `supabase/schema.sql`, cole e escolha **Run**.
-4. Confirme que surgiram as tabelas `profiles`, `gift_lists` e `gift_items`.
-   Em **Storage**, confirme o bucket público `toys_images`.
+## 1. Confirmar a configuração pública
 
-O script pode ser executado novamente durante o desenvolvimento: ele preserva
-os dados e recria apenas funções, gatilhos e políticas deste projeto.
+`js/config.js` já possui URL do Supabase, chave Publishable, nome do bucket
+`toys_images` e número comercial do WhatsApp. Confirme se correspondem ao
+ambiente pretendido. O cliente também aceita uma chave `anon` legada; a chave
+`service_role` nunca deve entrar no front-end.
 
-## 2. Criar a primeira vendedora
+`isSupabaseConfigured()` verifica somente o formato da URL e da chave. Não
+consulta o projeto, não verifica RLS e não confirma o perfil da usuária.
 
-1. No painel do Supabase, abra **Authentication > Users** e crie uma usuária
-   com e-mail e senha que a loja controlará.
+## 2. Preparar o schema
+
+Para um projeto novo, o arquivo [schema.sql](schema.sql) reúne a preparação:
+
+1. No SQL Editor do projeto correto, revise e execute o arquivo completo.
+2. Confirme as tabelas `profiles`, `gift_lists` e `gift_items` com RLS ativada.
+3. Confirme `is_seller()`, `get_public_gift_list(text)` e
+   `get_public_gift_items(text)`, seus privilégios e as políticas criadas.
+4. No Storage, confirme o bucket público `toys_images`, limite de
+   10 MiB (10.485.760 bytes) e tipos JPEG, PNG e WebP.
+
+O script usa `create table if not exists`: não remove registros, mas também
+não atualiza automaticamente a estrutura de tabelas antigas. Ele substitui
+funções, recria os gatilhos e políticas com os nomes definidos no arquivo,
+redefine privilégios e atualiza a configuração do bucket existente. Portanto,
+reexecutá-lo não equivale a apenas conferir o banco.
+
+Os comandos de privilégios sobre `storage.objects` atingem a tabela
+compartilhada do Storage, embora as políticas criadas filtrem `toys_images` e
+o prefixo `gift-lists/`. Revise esse alcance antes de executar o script em um
+projeto que tenha outros buckets ou aplicações.
+
+### Bases antigas e image_path
+
+Se `gift_items` já existe sem `image_path`, a migração
+[002_add_image_path.sql](002_add_image_path.sql) adiciona a coluna quando
+ausente. O schema atual já a inclui para instalações novas; nesses casos, a
+migração não é necessária para criar a coluna.
+
+A migração permite `NULL` e não preenche fotos antigas. O schema de uma tabela
+nova exige `image_path NOT NULL`. Nos registros antigos sem caminho, o cliente
+não tenta apagar a foto: `removeToyImage()` retorna sem operação quando o
+caminho está vazio. Excluir esses registros pode deixar arquivos no bucket.
+
+## 3. Criar a primeira vendedora
+
+1. Em Authentication, crie uma usuária com e-mail e senha controlados pela loja.
 2. Copie o UUID dessa usuária.
-3. No SQL Editor, rode a instrução abaixo, substituindo somente o UUID:
+3. Insira o perfil abaixo no SQL Editor, substituindo o UUID:
 
 ```sql
 insert into public.profiles (id, role)
 values ('COLE-O-UUID-DA-USUARIA-AQUI', 'seller');
 ```
 
-Somente uma usuária que exista em `profiles` com o papel `seller` poderá criar
-listas, alterar itens ou enviar fotos. Isso evita que qualquer pessoa que crie
-uma conta obtenha acesso administrativo.
+Esse exemplo pressupõe que o perfil ainda não existe. O schema não cria
+usuárias nem perfis automaticamente. A função `is_seller()` consulta
+`profiles` pelo `auth.uid()` e exige `role = 'seller'`.
 
-## 3. O que o link público pode acessar
+O front-end verifica a sessão para abrir a administração; a autorização das
+operações depende das políticas do banco. Uma sessão válida, sozinha, não
+concede acesso administrativo. Pelo SQL atual, todas as vendedoras autorizadas
+podem gerenciar todas as listas e itens; não há separação por proprietária.
 
-Convidados não recebem acesso direto às tabelas. Eles só podem chamar duas
-funções de leitura: `get_public_gift_list` e `get_public_gift_items`. Ambas
-exigem o slug aleatório da lista e retornam apenas os campos necessários para a
-vitrine.
+## 4. Leitura pública
 
-As fotos ficam em um bucket público para carregarem bem no WhatsApp e no
-catálogo. Porém, as políticas do Storage permitem que apenas vendedoras criem,
-alterem ou removam arquivos cujo caminho começa com `gift-lists/`.
+Convidados não recebem privilégios diretos nas tabelas administrativas. As duas
+RPCs aceitam `p_list_slug` e filtram por `is_published = true`:
 
-## Estrutura das fotos
+| RPC | Campos retornados |
+| --- | --- |
+| `get_public_gift_list` | `id`, `child_name`, `event_date` |
+| `get_public_gift_items` | `id`, `title`, `price`, `image_url`, `status` |
 
-Quando o upload for implementado, cada arquivo seguirá este formato:
+O slug é gerado a partir de UUID sem hífens, com 32 caracteres hexadecimais.
+O link é `lista.html?lista=SLUG`. A consulta pública de itens inclui disponíveis
+e comprados, em ordem de criação crescente. Listas novas são publicadas por
+padrão; não há controle de publicação na interface administrativa.
+
+O bucket público permite acesso às fotos por URL. As políticas de gestão dos
+objetos exigem vendedora autorizada, bucket `toys_images` e primeiro segmento
+`gift-lists`. Elas não verificam se o segundo segmento corresponde a uma lista
+existente; essa associação é montada pelo cliente.
+
+## 5. Fluxo de fotos implementado
+
+Cada upload recebe nome único, sem sobrescrever arquivos existentes:
 
 ```text
-gift-lists/ID-DA-LISTA/ID-ALEATORIO.webp
+gift-lists/ID-DA-LISTA/UUID-DO-ARQUIVO.jpg
+gift-lists/ID-DA-LISTA/UUID-DO-ARQUIVO.png
+gift-lists/ID-DA-LISTA/UUID-DO-ARQUIVO.webp
 ```
 
-Isso evita colisões de nome e organiza os arquivos por lista.
+A extensão depende do MIME do arquivo enviado. A otimização no navegador gera
+JPEG; PNG e WebP podem ser mantidos quando não precisam de conversão. O limite
+de origem é 15 MiB; imagens acima de 1.600 px no lado maior, acima de 5 MiB ou
+fora dos três MIME aceitos passam por tentativa de conversão com qualidade
+0,82. A saída otimizada não pode exceder 10 MiB. Falhas limpam a seleção.
 
-## Migração de fotos
+O serviço envia a foto e retorna URL pública e caminho. A página grava esses
+valores no item; se o insert falhar, tenta remover a foto enviada. Se essa
+limpeza compensatória também falhar, o detalhe é registrado no console, e a
+interface informa o erro de cadastro.
 
-Como o schema inicial já foi executado, rode também uma vez o conteúdo de
-`supabase/002_add_image_path.sql` no **SQL Editor**. Esse novo campo guarda o
-caminho interno do arquivo no Storage, permitindo remover a foto certa quando
-um brinquedo for apagado pela administração.
+Para excluir um brinquedo, o cliente remove o registro e depois tenta apagar
+a foto por `image_path`. Para excluir uma lista, consulta os caminhos, exclui
+a lista (com cascata dos itens no banco) e tenta limpar as fotos consultadas.
+Falhas nessa limpeza são informadas na interface. Banco e Storage não são
+alterados em uma transação única.
+
+## 6. Validação pendente no ambiente real
+
+- Entrar com uma vendedora cadastrada e confirmar criação, leitura, mudança
+  de status e exclusões pela administração.
+- Confirmar bloqueio de operações administrativas e uploads para anônimos e
+  para contas autenticadas sem perfil `seller`.
+- Abrir um link público sem sessão e confirmar acesso pelas RPCs, incluindo
+  itens comprados, sem leitura direta das tabelas.
+- Conferir bucket, tipos e limite de arquivos; testar upload, falha de cadastro
+  e remoção de fotos por caminho.
+- Confirmar a presença de `image_path` e avaliar registros legados sem caminho.
+- Confirmar o número comercial e a abertura do WhatsApp para itens disponíveis.
+
+Essas verificações são pendências; a leitura dos arquivos locais não comprova
+o estado remoto nem a execução bem-sucedida desses fluxos.

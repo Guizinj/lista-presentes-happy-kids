@@ -78,96 +78,24 @@ async function optimizeImage(file) {
   return { file: optimizedFile, wasOptimized: true };
 }
 
-export function createImagePicker({
-  galleryInput,
-  cameraInput,
-  preview,
-  previewImage,
-  fileName,
-  fileDetails,
-  removeButton,
-  onError,
-  onReady,
-}) {
-  let selectedFile = null;
-  let previewUrl = null;
-  let selectionVersion = 0;
-
-  function clearPreview() {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    previewUrl = null;
-    previewImage.removeAttribute("src");
-    previewImage.alt = "";
-    fileName.textContent = "";
-    fileDetails.textContent = "";
-    removeButton.hidden = true;
-    preview.hidden = true;
+export async function prepareImageFile(file) {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Escolha um arquivo de imagem válido.");
+  }
+  if (file.size > MAX_SOURCE_BYTES) {
+    throw new Error("A foto deve ter no máximo 15 MB antes da otimização.");
   }
 
-  function clear() {
-    selectionVersion += 1;
-    selectedFile = null;
-    galleryInput.value = "";
-    cameraInput.value = "";
-    clearPreview();
+  const result = await optimizeImage(file);
+  if (result.file.size > MAX_UPLOAD_BYTES) {
+    throw new Error("A foto deve ter no máximo 10 MB para envio.");
   }
-
-  async function selectFile(file) {
-    if (!file) return;
-
-    const currentSelectionVersion = ++selectionVersion;
-    selectedFile = null;
-    clearPreview();
-
-    if (!file.type.startsWith("image/")) {
-      clear();
-      onError("Escolha um arquivo de imagem válido.");
-      return;
-    }
-
-    if (file.size > MAX_SOURCE_BYTES) {
-      clear();
-      onError("A foto deve ter no máximo 15 MB antes da otimização.");
-      return;
-    }
-
-    try {
-      const result = await optimizeImage(file);
-
-      if (currentSelectionVersion !== selectionVersion) return;
-
-      clearPreview();
-      selectedFile = result.file;
-      previewUrl = URL.createObjectURL(selectedFile);
-      previewImage.src = previewUrl;
-      previewImage.alt = `Prévia da foto selecionada: ${file.name}`;
-      fileName.textContent = file.name;
-      fileDetails.textContent = result.wasOptimized
-        ? `Imagem otimizada para ${formatBytes(selectedFile.size)} antes do envio.`
-        : `${formatBytes(selectedFile.size)} — pronta para envio.`;
-      removeButton.hidden = false;
-      preview.hidden = false;
-      onReady();
-    } catch (error) {
-      if (currentSelectionVersion !== selectionVersion) return;
-
-      clear();
-      onError(
-        `${error.message} Tente uma foto em JPEG, PNG ou WebP.`,
-      );
-    }
-  }
-
-  function handleInputChange(event) {
-    selectFile(event.target.files?.[0]);
-  }
-
-  galleryInput.addEventListener("change", handleInputChange);
-  cameraInput.addEventListener("change", handleInputChange);
-  removeButton.addEventListener("click", clear);
 
   return {
-    clear,
-    getFile: () => selectedFile,
+    file: result.file,
+    originalName: file.name,
+    details: result.wasOptimized
+      ? `Otimizada: ${formatBytes(result.file.size)}.`
+      : formatBytes(result.file.size),
   };
 }
