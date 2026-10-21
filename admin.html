@@ -18,14 +18,15 @@
   </head>
   <body class="admin-page">
     <a class="admin-skip-link" href="#main-content">Pular para o conteúdo</a>
-    <header class="admin-topbar">
-      <a class="admin-brand" href="./index.html" aria-label="Happy Kids — início">
-        <span class="brand-symbol" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v10H4zM3 6h18v4H3zM12 6v14"/><path d="M12 6H8.5A2.5 2.5 0 1 1 11 3.5L12 6Zm0 0h3.5A2.5 2.5 0 1 0 13 3.5L12 6Z"/></svg>
-        </span>
-        <span>Happy Kids<small>Brinquedos</small></span>
-      </a>
-      <span class="admin-area-label"><span class="area-dot" aria-hidden="true"></span> Área da equipe</span>
+    <header class="admin-topbar admin-session-topbar">
+      <div id="dashboard-account" class="dashboard-account" hidden>
+        <div class="dashboard-identity">
+          <span class="dashboard-profile-icon" aria-hidden="true">👤</span>
+          <p id="seller-email" class="panel-description"></p>
+        </div>
+        <button id="sign-out-button" class="button button-neutral" type="button">Sair</button>
+      </div>
+      <span id="admin-area-label" class="admin-area-label"><span class="area-dot" aria-hidden="true"></span> Área da equipe</span>
     </header>
     <main id="main-content" class="site-shell workspace-shell">
       <p id="admin-feedback" class="feedback" role="status" aria-live="polite">Carregando administração…</p>
@@ -65,19 +66,14 @@
       <section id="dashboard-section" class="admin-dashboard" hidden aria-labelledby="dashboard-title">
         <header class="dashboard-heading">
           <div>
-            <p class="eyebrow">Seu espaço de trabalho</p>
             <h1 id="dashboard-title">Listas de aniversário</h1>
             <p class="panel-description">Continue uma lista ou prepare o próximo aniversário.</p>
-          </div>
-          <div class="dashboard-account">
-            <p id="seller-email" class="panel-description"></p>
-            <button id="sign-out-button" class="button button-secondary" type="button">Sair</button>
           </div>
         </header>
 
         <section class="admin-panel lists-panel" aria-labelledby="recent-lists-title">
             <header class="panel-heading">
-              <div><h2 id="recent-lists-title">Suas listas</h2></div>
+              <h2 id="recent-lists-title">Suas listas</h2>
               <button id="open-new-list" class="button button-neutral" type="button" aria-haspopup="dialog" aria-controls="new-list-dialog"><span aria-hidden="true">＋</span> Nova lista</button>
             </header>
             <form id="list-search-form" role="search" aria-label="Encontrar listas de aniversário">
@@ -107,7 +103,7 @@
             </form>
             <div class="list-results-bar">
               <p id="list-results-count" role="status" aria-live="polite" aria-atomic="true"></p>
-              <button id="clear-list-filters" class="text-button" type="button" hidden>Limpar</button>
+              <button id="clear-list-filters" class="text-button" type="button" hidden>Limpar filtro</button>
             </div>
             <p id="lists-empty-state" class="admin-empty-state">Carregando listas…</p>
             <ul id="lists-list" class="list-summary"></ul>

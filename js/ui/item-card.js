@@ -69,7 +69,7 @@ export function createGiftItemCard(item, onOpen, purchaseUrl = null) {
   content.className = "gift-card-content";
   status.className = "status-badge";
   status.dataset.status = item.status;
-  status.textContent = item.status === "sold" ? "Indisponível" : "Disponível";
+  status.textContent = item.status === "sold" ? "Comprado" : "Disponível";
   title.textContent = item.title;
   price.className = "gift-card-price";
   const formattedPrice = formatPrice(item.price);

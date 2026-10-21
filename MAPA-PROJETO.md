@@ -1,6 +1,6 @@
 # Mapa do projeto — Lista de Presentes Happy Kids
 
-Referência do código local levantada em **20/10/2026**, para continuidade do
+Referência do código local atualizada em **21/10/2026**, para continuidade do
 trabalho. Este documento descreve a implementação; o [AGENTS.md](AGENTS.md)
 estabelece as regras e os requisitos. Diferenças registradas aqui não autorizam
 alterações no produto. Atualize este mapa quando os fluxos ou arquivos mudarem.
@@ -103,7 +103,8 @@ Há fallback para falhas de imagem no catálogo, na galeria e na administração
 | `supabase/schema.sql` | Tabelas, índices, funções, gatilhos, RLS, privilégios e bucket |
 | `supabase/002_add_image_path.sql` | Adição de `image_path` a bases antigas |
 | `favicon.svg` | Favicon quadrado com o PNG original incorporado, centralizado e sem distorção, compartilhado pelas quatro páginas |
-| `publicacao.zip` | Pacote de hospedagem com os quatro HTMLs, cinco CSS, 15 módulos JS e o favicon, sem documentação ou SQL |
+| `logoteste.png` | Logo fornecida para teste visual, mantida na pasta de trabalho; sem uso nas páginas e fora do pacote de publicação |
+| `publicacao.zip` | Pacote de hospedagem com os quatro HTMLs, cinco CSS, 15 módulos JS e favicon, sem documentação ou SQL |
 | `.rollback/batch-add-2026-10-20/` | Estado anterior ao cadastro em conjunto, manifesto SHA-256 e script de restauração; fora do pacote de publicação |
 | `.gitattributes` | Normalização automática de arquivos de texto |
 
@@ -138,6 +139,19 @@ A função `is_seller()` consulta o perfil da conta autenticada; as políticas
 permitem às vendedoras gerenciar todas as listas e itens, sem propriedade
 individual. Uma sessão abre o dashboard, mas a autorização depende da RLS.
 O cadastro de contas e perfis é manual.
+
+Em `admin.html`, o e-mail e “Sair” ficam em `#dashboard-account`, na barra
+superior. `showDashboard()` revela esse grupo; `showLogin()` esconde o grupo e
+limpa o e-mail. “Área da equipe” permanece visível abaixo da conta, antes e
+depois do login, com o cabeçalho `.admin-session-topbar` organizado em uma coluna.
+Em todas as larguras a conta ocupa uma linha na barra superior, sem logo.
+O grupo `.dashboard-identity` mantém o emoji de perfil decorativo à esquerda
+de `#seller-email`, sem alterar o preenchimento e a limpeza feitos pelo JavaScript.
+Isso altera a apresentação da sessão, usando o mesmo serviço
+de autenticação existente.
+O encaixe foi testado em 320, 390, 768 e 1440px, inclusive com e-mail longo.
+Login, saída por toque, espera da operação, falha e sucesso foram simulados;
+em falha, a conta continua visível, e no sucesso o e-mail é limpo do cabeçalho.
 
 Anônimos acessam apenas `get_public_gift_list(p_list_slug)` e
 `get_public_gift_items(p_list_slug)`, que exigem lista publicada. Os retornos
@@ -196,6 +210,26 @@ fundo branco, borda e texto neutros, inclusive no estado de hover.
 Os cartões administrativos usam uma coluna abaixo de 48rem, duas a partir desse
 ponto e três a partir de 64rem. O formulário lateral foi movido para o diálogo,
 liberando a largura para a grade. O catálogo público permanece independente.
+
+`createListCalendar()` em `admin.js` monta o dia e o mês em pt-BR ao lado dos
+dados de cada cartão, usando a data local ao meio-dia como a formatação existente.
+O calendário é decorativo (`aria-hidden`), enquanto `time` mantém a data completa
+e o ano acessíveis. Criar ou editar uma lista recria também esse calendário.
+O título “Suas listas” aparece sem ícone decorativo; os calendários usam
+detalhes de `--logo-azul`, sem colorir os botões. Nomes usam Fredoka e a contagem
+ganhou peso. Os filtros têm menos espaço entre os grupos, sem reduzir o campo
+de período (48px). O cabeçalho se adapta para manter título e botão lado a lado
+em 320px. Foram conferidos 15 registros simulados entre 320 e 1440px, incluindo
+nomes longos, quantidades zero/um/indisponível, busca com acentos, filtro por data,
+ano bissexto, criação e edição, sem escritas no Supabase real.
+
+`index.html`, `admin.html` e `admin-list.html` usam cabeçalhos compactos, sem
+logo. Os estilos em `admin.css` mantêm apenas a identificação da área ou os
+controles pertinentes. Em `admin-list.html`, “Voltar para as Listas” fica no
+topo, alinhado à esquerda, e leva a `admin.html`. A identificação “Área da equipe”
+aparece abaixo desse link; `.admin-list-topbar` organiza as duas linhas.
+`logoteste.png` é mantida
+somente como arquivo local de referência, fora do pacote de publicação.
 
 Na tela de listas, o lápis abre um diálogo preenchido com o nome e a data da
 criança. `admin.js` valida os campos e chama `updateGiftList()`; o serviço altera
@@ -319,8 +353,8 @@ O número comercial é único em `STORE_WHATSAPP_NUMBER`, já preenchido em
 `available`. A URL `wa.me` usa `encodeURIComponent()` na mensagem com saudação,
 nome da criança, brinquedo e preço quando houver. Falta a URL da lista.
 
-Vendidos continuam no catálogo com selo “Indisponível”, imagem atenuada e sem
-ação de compra na galeria, onde o selo é “Comprado”. Nenhum clique no WhatsApp
+Vendidos continuam no catálogo com selo “Comprado”, imagem atenuada e sem
+ação de compra na galeria, onde o selo também é “Comprado”. Nenhum clique no WhatsApp
 altera banco ou disponibilidade.
 
 ## Diferenças e verificações pendentes

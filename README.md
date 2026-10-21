@@ -10,7 +10,7 @@ O código contém login e saída de vendedoras, criação, edição de nome/data
 cadastro de brinquedos com foto, alteração de disponibilidade, exclusão de
 itens e listas, cópia do link público, catálogo e galeria com WhatsApp.
 
-Este estado foi conferido em **20/10/2026** por leitura e testes no navegador.
+Documentação atualizada em **21/10/2026**, com leitura e testes no navegador.
 As gravações administrativas foram simuladas; ainda precisam ser validadas com
 uma conta de vendedora no ambiente real. O catálogo foi consultado por suas RPCs públicas.
 Consulte o [mapa do projeto](MAPA-PROJETO.md) para arquivos, dados e fluxos, e
@@ -57,6 +57,16 @@ atualizados.
 
 ## Encontrar e criar listas
 
+O e-mail da conta conectada e o botão neutro “Sair” ficam em uma linha na barra
+superior, tanto no celular quanto no computador. O cabeçalho não exibe logo.
+Um emoji de perfil decorativo aparece à esquerda do e-mail.
+O rótulo “Área da equipe” fica abaixo dessa linha e permanece visível antes e
+depois do login. O e-mail e “Sair” aparecem somente após o login e somem ao
+encerrar a sessão. O título e a
+descrição da página ficam separados dos controles da conta.
+O encaixe foi conferido em quatro larguras, com e-mail longo, login e saída
+simulados, incluindo erro ao sair e espera pela confirmação do serviço.
+
 Na área “Suas listas”, a busca aceita nome sem diferenciar maiúsculas e acentos,
 datas como `25/10` ou `25/10/2026` e datas no formato `2026-10-25`. O filtro de
 período combina com a busca: todas as datas, próximos sete dias (hoje e os seis
@@ -83,6 +93,20 @@ O botão de abertura usa fundo branco, borda discreta e texto neutro.
 A grade administrativa mostra uma coluna no celular, duas a partir de
 48rem e três a partir de 64rem. Os nomes continuam completos e as ações mantêm
 área de toque confortável.
+
+Cada cartão mostra um pequeno calendário com o dia e o mês do evento; a data
+completa, incluindo o ano, continua no texto. O calendário é apenas visual.
+“Suas listas” mantém apenas o título, e os calendários usam um azul suave da
+marca. Nomes usam Fredoka com mais destaque e a quantidade ganhou mais peso.
+Os espaçamentos dos filtros foram compactados, mantendo o período com 48px de
+altura e os botões neutros. O visual foi conferido entre 320 e 1440px com 15
+listas simuladas, nomes longos, busca, filtros, criação e edição de datas.
+
+Os cabeçalhos da entrada e da administração são compactos, sem logo ou faixa
+vazia reservada para ela. Na gestão de uma lista, “Voltar para as Listas” fica
+no topo, alinhado à esquerda, e retorna a `admin.html`. “Área da equipe” aparece
+logo abaixo desse link em `admin-list.html`. A imagem `logoteste.png`
+continua na pasta de trabalho, sem uso no site e fora do pacote de publicação.
 
 Os cartões de aniversariantes usam ações em tons neutros e uma prévia abaixo da
 data: “Lista sem brinquedos”, “Lista com 1 brinquedo” ou “Lista com N brinquedos”.
@@ -175,6 +199,8 @@ não bloqueiem o toque.
   contém saudação, criança, brinquedo e preço quando houver. Abrir a conversa
   não reserva o item nem registra venda; a vendedora marca a compra na
   administração após confirmar com o cliente.
+- Brinquedos vendidos continuam visíveis, com selo “Comprado” tanto no cartão
+  público quanto na galeria.
 
 ## Limitações conhecidas
 

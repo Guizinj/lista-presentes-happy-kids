@@ -10,6 +10,7 @@ const elements = {
   loginForm: document.querySelector("#login-form"),
   loginSubmit: document.querySelector("#login-submit"),
   dashboard: document.querySelector("#dashboard-section"),
+  account: document.querySelector("#dashboard-account"),
   sellerEmail: document.querySelector("#seller-email"),
   signOutButton: document.querySelector("#sign-out-button"),
   newListForm: document.querySelector("#new-list-form"),
@@ -172,6 +173,22 @@ function formatDate(date) {
   );
 }
 
+function createListCalendar(date) {
+  const eventDate = new Date(`${date}T12:00:00`);
+  const calendar = document.createElement("div");
+  const month = document.createElement("span");
+  const day = document.createElement("span");
+  calendar.className = "list-date-badge";
+  calendar.setAttribute("aria-hidden", "true");
+  month.className = "list-date-month";
+  month.textContent = new Intl.DateTimeFormat("pt-BR", { month: "short" })
+    .format(eventDate).replace(/\.$/, "").toLocaleUpperCase("pt-BR");
+  day.className = "list-date-day";
+  day.textContent = new Intl.DateTimeFormat("pt-BR", { day: "2-digit" }).format(eventDate);
+  calendar.append(month, day);
+  return calendar;
+}
+
 function getPublicListUrl(slug) {
   const url = new URL("./lista.html", window.location.href);
   url.searchParams.set("lista", slug);
@@ -264,7 +281,7 @@ function renderGiftLists(lists) {
 
     details.append(name, date, itemCount);
     actions.append(manageLink, publicLink);
-    item.append(details, actions, createEditButton(list));
+    item.append(createListCalendar(list.event_date), details, actions, createEditButton(list));
     elements.listsList.append(item);
   }
 }
@@ -291,7 +308,8 @@ async function loadGiftLists() {
 async function showDashboard(session) {
   elements.loginSection.hidden = true;
   elements.dashboard.hidden = false;
-  elements.sellerEmail.textContent = `👤 ${session.user.email}.`;
+  elements.sellerEmail.textContent = session.user.email;
+  elements.account.hidden = false;
   setFeedback("Administração liberada.", "success");
   await loadGiftLists();
 }
@@ -303,6 +321,8 @@ window.addEventListener("pageshow", (event) => {
 function showLogin(message = "Entre para administrar as listas.") {
   elements.dashboard.hidden = true;
   elements.loginSection.hidden = false;
+  elements.account.hidden = true;
+  elements.sellerEmail.textContent = "";
   setFeedback(message);
 }
 

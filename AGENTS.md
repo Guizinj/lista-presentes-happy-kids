@@ -44,7 +44,7 @@ ainda pendentes. Consulte MAPA-PROJETO.md para arquivos, fluxos e limitações.
   anterior/próximo, setas do teclado e gesto horizontal via Pointer Events.
 - O CTA de WhatsApp existe somente na galeria, com o texto “Compre este
   presente pelo WhatsApp”, para itens disponíveis. Itens vendidos permanecem
-  visíveis, com selo “Indisponível” no cartão e “Comprado” na galeria, sem CTA.
+  visíveis, com selo “Comprado” no cartão e na galeria, sem CTA.
 - O número comercial é uma configuração pública única em js/config.js, na
   constante STORE_WHATSAPP_NUMBER, já preenchida. O código aceita entre 8 e
   15 dígitos para exibir o CTA. A mensagem inclui saudação, criança, brinquedo
