@@ -23,7 +23,7 @@ suíte de testes automatizados. A hospedagem serve arquivos estáticos.
 | --- | --- | --- |
 | `index.html` | Entrada estática com acesso à administração | Nenhum |
 | `admin.html` | Login, logout, busca/filtro, criação em diálogo, grade e edição de nome/data/capa | `js/pages/admin.js` |
-| `admin-list.html` | Busca de presentes, grade, ações em diálogo e compartilhamento, por `?id=UUID` | `js/pages/admin-list.js` |
+| `admin-list.html` | Busca, grade com lápis e menu, edição/exclusão, disponibilidade e compartilhamento, por `?id=UUID` | `js/pages/admin-list.js` |
 | `lista.html` | Catálogo público, por `?lista=SLUG` | `js/pages/public-list.js` |
 
 A gestão valida o formato do UUID e redireciona para o login quando não há
@@ -64,7 +64,7 @@ e continuam preservando a posição da página ao abrir e fechar os diálogos.
 | --- | --- |
 | `auth-service.js` | Consultar sessão, entrar com e-mail/senha e sair |
 | `lists-service.js` | Criar, listar com contagem, editar nome/data/capa e excluir `gift_lists`, retornando o caminho da capa excluída |
-| `items-service.js` | Consultar lista por ID; listar, criar, excluir itens e mudar status |
+| `items-service.js` | Consultar lista por ID; listar, criar, editar nome/preço/foto, excluir itens e mudar status |
 | `public-lists-service.js` | Chamar as duas RPCs públicas e normalizar os resultados |
 | `storage-service.js` | Upload, obtenção da URL pública e remoção por caminho |
 
@@ -78,7 +78,8 @@ RPC pública ordena itens do mais antigo para o mais recente.
 | Arquivo em `js/ui/` | Responsabilidade |
 | --- | --- |
 | `admin-dialog.js` | Abertura, fechamento, bloqueio durante envio, rolagem do fundo e retorno de foco dos diálogos administrativos |
-| `image-picker.js` | Validação, decodificação e otimização de cada foto selecionada |
+| `image-picker.js` | Validação, decodificação, assinatura de arquivos e otimização compartilhadas |
+| `item-image-editor.js` | Prévia da foto atual ou substituta, câmera/galeria, desfazer troca, estados e liberação das URLs na edição de um brinquedo |
 | `list-cover-picker.js` | Seleção de capa por câmera/galeria, assinatura do arquivo, prévia, remoção, estados e liberação de URLs temporárias |
 | `item-batch-editor.js` | Seleção múltipla/câmera, prévias, campos por brinquedo, remoção, estado temporário e validação do conjunto |
 | `item-card.js` | Formatação de preço e cartão público com imagem, fallback, título e status |
@@ -106,7 +107,7 @@ Há fallback para falhas de imagem no catálogo, na galeria e na administração
 | `supabase/003_add_list_cover.sql` | Adição dos campos opcionais `cover_image_url` e `cover_image_path` nas listas, sem mudar permissões |
 | `favicon.svg` | Favicon quadrado com o PNG original incorporado, centralizado e sem distorção, compartilhado pelas quatro páginas |
 | `logoteste.png` | Logo Happy Kids Brinquedos exibida no topo do catálogo público, incluída no pacote de publicação |
-| `publicacao.zip` | Pacote de hospedagem com os quatro HTMLs, cinco CSS, 16 módulos JS, favicon e logo, sem documentação ou SQL |
+| `publicacao.zip` | Pacote de hospedagem com os quatro HTMLs, cinco CSS, 17 módulos JS, favicon e logo, sem documentação ou SQL |
 | `.rollback/batch-add-2026-10-20/` | Estado anterior ao cadastro em conjunto, manifesto SHA-256 e script de restauração; fora do pacote de publicação |
 | `.gitattributes` | Normalização automática de arquivos de texto |
 
@@ -173,7 +174,15 @@ A busca normaliza acentos e maiúsculas; aceita dia/mês, dia/mês/ano, formato 
 ano e a data formatada. O período usa a data local do aparelho: hoje até seis dias
 adiante, inclusive, ou o mês/ano atuais. “Escolher data…” compara o valor ISO do
 campo de data diretamente com `event_date`, sem conversão de fuso, combinando
-dia, mês e ano exatos com a busca. A ordem recebida do serviço é preservada.
+dia, mês e ano exatos com a busca. `getVisibleLists()` ordena o resultado por
+proximidade do evento: hoje e futuras em ordem crescente, depois passadas em
+ordem decrescente. Datas iguais mantêm a ordem recebida. Usa o ano completo e
+a data local, sem converter aniversários em eventos recorrentes. A ordenação
+ocorre sobre o resultado de `filter`, preservando a coleção original e os
+dados salvos. Criação e edição reaplicam a mesma função de renderização.
+Essa ordem foi conferida no Chrome entre 320 e 1440px, com serviços simulados:
+hoje, futuras, passadas, empates, virada de ano/dia local, busca, períodos,
+lista vazia, criação e edição com sucesso/falha. Não houve chamadas ao banco real.
 Limpar filtros recupera a coleção completa e o contador informa a quantidade.
 
 O campo `list-period-date` aparece ao escolher o período `custom`. O evento
@@ -233,7 +242,7 @@ topo, alinhado à esquerda, e leva a `admin.html`. A identificação “Área da
 aparece abaixo desse link; `.admin-list-topbar` organiza as duas linhas.
 O catálogo `lista.html` usa `logoteste.png` no lugar do texto da marca no topo.
 `.public-list-logo` em `public-list.css` centraliza a imagem, com largura de
-140px na base e 180px a partir de 48rem, mantendo a proporção original.
+172px na base e 180px a partir de 48rem, com 26px de espaço abaixo e proporção original.
 A logo faz parte do pacote de publicação; os cabeçalhos administrativos seguem sem logo.
 
 Em `public-list.css`, o catálogo público substitui a escala de títulos
@@ -301,28 +310,41 @@ duas a partir de 48rem. Acrescentar fotos preserva os dados dos cartões existen
 Cancelar limpa o conjunto e invalida preparações assíncronas ainda em andamento;
 não há rascunhos persistentes. Durante a gravação, fechar fica bloqueado.
 
-Os presentes administrativos são botões nativos em uma grade de duas colunas,
-três a partir de 38rem e quatro a partir de 64rem. Cada cartão mostra foto,
-status, nome em até duas linhas e preço. Clique, Enter e espaço abrem o diálogo
-de detalhes com nome completo, foto maior e ações de status/remoção. Os cartões
-são construídos com `createElement` e `textContent`, sem HTML vindo do banco.
-O rodapé do diálogo contém apenas a ação de disponibilidade. “Remover brinquedo”
-é uma lixeira discreta no cabeçalho, ao lado de fechar, com ícone de 16px, alvo de
-44px, `aria-label` e título. O estado de remoção preserva o SVG e desabilita o
-botão, com mensagem dentro do diálogo e confirmação antes da operação.
+Os presentes administrativos ficam em uma grade de duas colunas, três a partir
+de 38rem e quatro a partir de 64rem. Cada cartão mostra foto, status, nome em até
+duas linhas e preço. Clique, Enter e espaço no botão do cartão abrem os detalhes,
+com foto maior, nome completo e ação de disponibilidade. Não há lixeira nos
+detalhes. Os cartões usam `createElement` e `textContent`, sem HTML vindo do banco.
+
+Um lápis no canto inferior direito abre as opções neutras “Editar” e “Excluir”.
+Ele é um botão separado do cartão, com área de toque de 44px. O menu se ajusta
+perto das bordas e fecha ao tocar fora, rolar ou pressionar Esc. A exclusão usa
+a confirmação existente, com foco inicial em cancelar; cancelar devolve o foco
+ao lápis. Erros preservam o item; a remoção confirmada devolve o foco à busca.
+
+“Editar” abre um diálogo para nome, preço e foto. `item-image-editor.js` gerencia
+a prévia atual, câmera/galeria, troca local e descarte das URLs temporárias.
+Cancelar não envia nada. O preço aceita zero ou ausência, como previsto no SQL.
+`updateGiftItem` atualiza somente título/preço e, quando houver troca, URL/caminho
+da foto; preserva identificador, lista e status. A foto nova é enviada antes da
+atualização; a antiga só é apagada após confirmação do banco. Falhas de gravação
+tentam limpar o novo upload e mantêm campos e prévia para nova tentativa. Falhas
+de limpeza são informadas sem desfazer uma gravação confirmada. Fechar e enviar
+novamente ficam bloqueados durante o salvamento. Nenhuma migração ou política
+foi alterada. Testes no Chrome usam serviços simulados; escrita real com uma
+vendedora continua pendente.
 
 `currentItems` mantém a coleção completa; a busca normalizada em `admin-list.js`
 filtra apenas a renderização. Contagem e estados vazios distinguem ausência de
-cadastro e ausência de resultados. Mutações confirmadas atualizam a coleção
-local e a tela, depois recarregam os itens. Uma versão de carregamento impede
+cadastro e ausência de resultados. Status e exclusão confirmados atualizam a
+coleção local e a tela, depois recarregam os itens. A edição usa o registro
+retornado pelo banco, mantendo a busca ativa. Uma versão de carregamento impede
 que respostas anteriores substituam o estado mais recente. Falhas de atualização
 preservam o cache, inclusive o status já confirmado.
 
-O diálogo de detalhes usa `admin-dialog.js` para foco, rolagem e fechamento.
-A confirmação de remoção abre acima dele sem reaplicar o bloqueio de rolagem.
-Cancelar mantém os detalhes; erros ficam dentro do diálogo. A remoção concluída
-fecha os detalhes e devolve o foco à busca. Os serviços e a sequência de remoção
-de registro/foto foram preservados, incluindo aviso sobre arquivo órfão.
+Os diálogos de detalhes e edição usam `admin-dialog.js` para foco, rolagem e
+fechamento. A sequência de remoção de registro/foto foi preservada, incluindo
+aviso sobre arquivo órfão. O fluxo de cadastro em lote abaixo permanece sequencial.
 
 1. A vendedora escolhe arquivos pela câmera ou galeria. Para cada foto, o cliente verifica
    MIME começando por `image/`, tamanho de origem até 15 MiB e decodificação

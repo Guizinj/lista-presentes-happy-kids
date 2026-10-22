@@ -78,6 +78,18 @@ async function optimizeImage(file) {
   return { file: optimizedFile, wasOptimized: true };
 }
 
+export async function validateImageSignature(file) {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const png = [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => bytes[index] === value);
+  const webp = String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+    String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  if (!(file.type === "image/jpeg" && jpeg || file.type === "image/png" && png ||
+      file.type === "image/webp" && webp)) {
+    throw new Error("Escolha uma foto JPG, PNG ou WebP válida.");
+  }
+}
+
 export async function prepareImageFile(file, { fallbackToOriginal = false } = {}) {
   if (!file.type.startsWith("image/")) {
     throw new Error("Escolha um arquivo de imagem válido.");

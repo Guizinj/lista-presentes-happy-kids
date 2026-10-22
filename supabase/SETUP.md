@@ -138,6 +138,15 @@ a lista (com cascata dos itens no banco) e tenta limpar as fotos consultadas.
 Falhas nessa limpeza são informadas na interface. Banco e Storage não são
 alterados em uma transação única.
 
+A edição pelo lápis dos brinquedos usa as colunas existentes de `gift_items`,
+sem SQL adicional. Atualiza título e preço (inclusive zero ou ausência),
+preservando status e vínculo com a lista. Quando há troca de foto, envia a nova,
+grava URL/caminho e só então tenta apagar a anterior. Se a gravação falhar,
+tenta apagar o novo upload e mantém a edição preenchida. Cancelar o diálogo
+descarta somente a seleção local. Capa e edição de brinquedo validam a assinatura
+JPEG/PNG/WebP e permitem o original válido como fallback de otimização; o
+cadastro em lote mantém seu comportamento anterior de recusar a foto afetada.
+
 ## 6. Validação pendente no ambiente real
 
 - Entrar com uma vendedora cadastrada e confirmar criação, leitura, mudança
@@ -149,6 +158,8 @@ alterados em uma transação única.
 - Conferir bucket, tipos e limite de arquivos; testar upload, falha de cadastro
   e remoção de fotos por caminho.
 - Confirmar a presença de `image_path` e avaliar registros legados sem caminho.
+- Testar edição de nome/preço, troca de foto, cancelamento e falhas de gravação
+  com uma vendedora real; os testes locais dessa edição usam serviços simulados.
 - Testar criação com/sem capa, leitura em outro aparelho, troca, remoção e
   exclusão da lista; confirmar as duas colunas de capa e a limpeza do Storage.
 - Confirmar o número comercial e a abertura do WhatsApp para itens disponíveis.

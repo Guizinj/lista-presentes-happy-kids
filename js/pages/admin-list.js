@@ -7,11 +7,13 @@ import {
   deleteGiftItem,
   getGiftItems,
   getGiftListById,
+  updateGiftItem,
   updateGiftItemStatus,
 } from "../services/items-service.js";
 import { removeToyImage, uploadToyImage } from "../services/storage-service.js";
 import { createItemBatchEditor } from "../ui/item-batch-editor.js";
 import { createAdminDialog } from "../ui/admin-dialog.js";
+import { createItemImageEditor } from "../ui/item-image-editor.js";
 
 const listId = new URLSearchParams(window.location.search).get("id");
 let currentList = null;
@@ -20,6 +22,8 @@ let selectedItemId = null;
 let isChangingItem = false;
 let hasLoadedItems = false;
 let itemsLoadVersion = 0;
+let editingItemId = null;
+let activeItemOptions = null;
 
 const elements = {
   listName: document.querySelector("#list-name"),
@@ -59,7 +63,13 @@ const elements = {
   detailsStatus: document.querySelector("#item-details-status"),
   detailsFeedback: document.querySelector("#item-details-feedback"),
   detailsToggleStatus: document.querySelector("#item-details-toggle-status"),
-  detailsRemove: document.querySelector("#item-details-remove"),
+  editDialog: document.querySelector("#edit-item-dialog"),
+  editForm: document.querySelector("#edit-item-form"),
+  editFields: document.querySelector("#edit-item-fields"),
+  editName: document.querySelector("#edit-item-name"),
+  editPrice: document.querySelector("#edit-item-price"),
+  editSubmit: document.querySelector("#edit-item-submit"),
+  editFeedback: document.querySelector("#edit-item-feedback"),
   confirmationDialog: document.querySelector("#confirmation-dialog"),
   confirmationTitle: document.querySelector("#confirmation-title"),
   confirmationMessage: document.querySelector("#confirmation-message"),
@@ -76,6 +86,48 @@ function setItemDialogFeedback(message, variant = "neutral") {
   elements.itemDialogFeedback.textContent = message;
   elements.itemDialogFeedback.hidden = !message;
   elements.itemDialogFeedback.dataset.variant = variant;
+}
+
+function setEditItemFeedback(message, variant = "neutral") {
+  elements.editFeedback.textContent = message;
+  elements.editFeedback.hidden = !message;
+  elements.editFeedback.dataset.variant = variant;
+}
+
+const editImage = createItemImageEditor({
+  root: document.querySelector("#edit-item-photo"),
+  onFeedback: setEditItemFeedback,
+  onProcessing: (processing) => { elements.editSubmit.disabled = isChangingItem || processing; },
+});
+
+const editItemDialog = createAdminDialog({
+  dialog: elements.editDialog,
+  initialFocus: elements.editName,
+  canClose: () => !isChangingItem,
+  onCloseBlocked: () => setEditItemFeedback("Aguarde a conclusão do salvamento para fechar."),
+  getReturnFocus: () => [...elements.itemsList.querySelectorAll(".item-edit-button")]
+    .find((button) => button.dataset.itemId === editingItemId) || elements.search,
+  onClose: () => {
+    editingItemId = null;
+    elements.editForm.reset();
+    elements.editFields.disabled = false;
+    editImage.reset();
+    setEditItemFeedback("");
+  },
+});
+
+function openItemEditor(item, trigger) {
+  if (isChangingItem || isSavingItem || elements.detailsDialog.open) return;
+  closeItemOptions();
+  closeListOptions();
+  editingItemId = item.id;
+  elements.editForm.reset();
+  elements.editFields.disabled = false;
+  elements.editName.value = item.title;
+  elements.editPrice.value = item.price ?? "";
+  editImage.reset(item.image_url);
+  setEditItemFeedback("");
+  editItemDialog.open(trigger);
 }
 
 function lockConfirmationBackgroundScroll() {
@@ -134,6 +186,10 @@ elements.confirmationDialog.addEventListener("close", () => {
 });
 
 function setFeedback(message, variant = "neutral", duration = 3000) {
+  if (elements.editDialog.open) {
+    setEditItemFeedback(message, variant);
+    return;
+  }
   if (elements.itemDialog.open) {
     setItemDialogFeedback(message, variant);
     return;
@@ -273,6 +329,7 @@ const detailsDialog = createAdminDialog({
 
 function openItemDetails(item, trigger) {
   if (isChangingItem) return;
+  closeItemOptions();
   closeListOptions();
   selectedItemId = item.id;
   setDetailsFeedback("");
@@ -285,6 +342,93 @@ elements.detailsImage.addEventListener("error", () => {
   elements.detailsImage.removeAttribute("src");
   elements.detailsImageFallback.hidden = false;
 });
+
+function closeItemOptions(returnFocus = false) {
+  if (!activeItemOptions) return;
+  const { toggle, menu, entry } = activeItemOptions;
+  menu.hidden = true;
+  toggle.setAttribute("aria-expanded", "false");
+  delete entry.dataset.optionsOpen;
+  activeItemOptions = null;
+  if (returnFocus && toggle.isConnected) toggle.focus({ preventScroll: true });
+}
+
+function createItemOptions(item, entry) {
+  const container = document.createElement("div");
+  const toggle = document.createElement("button");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  const menu = document.createElement("div");
+  const edit = document.createElement("button");
+  const remove = document.createElement("button");
+  container.className = "item-card-options";
+  toggle.type = "button";
+  toggle.className = "item-edit-button";
+  toggle.dataset.itemId = item.id;
+  toggle.title = "Editar ou excluir brinquedo";
+  toggle.setAttribute("aria-label", `Opções de ${item.title}`);
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", `item-actions-${item.id}`);
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.7");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", "m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15v5Z");
+  svg.append(path);
+  toggle.append(svg);
+  menu.id = `item-actions-${item.id}`;
+  menu.className = "item-action-menu";
+  menu.hidden = true;
+  menu.setAttribute("role", "group");
+  menu.setAttribute("aria-label", `Ações de ${item.title}`);
+  edit.type = "button";
+  edit.textContent = "Editar";
+  edit.setAttribute("aria-haspopup", "dialog");
+  edit.setAttribute("aria-controls", "edit-item-dialog");
+  remove.type = "button";
+  remove.textContent = "Excluir";
+  remove.setAttribute("aria-haspopup", "dialog");
+  remove.setAttribute("aria-controls", "confirmation-dialog");
+  toggle.addEventListener("click", () => {
+    if (isChangingItem || isSavingItem) return;
+    const wasOpen = !menu.hidden;
+    closeItemOptions();
+    closeListOptions();
+    if (wasOpen) return;
+    delete menu.dataset.below;
+    delete menu.dataset.alignStart;
+    menu.hidden = false;
+    const bounds = menu.getBoundingClientRect();
+    if (bounds.top < 8) menu.dataset.below = "true";
+    if (bounds.left < 8) menu.dataset.alignStart = "true";
+    toggle.setAttribute("aria-expanded", "true");
+    entry.dataset.optionsOpen = "true";
+    activeItemOptions = { container, toggle, menu, entry };
+    edit.focus({ preventScroll: true });
+  });
+  edit.addEventListener("click", () => openItemEditor(item, toggle));
+  remove.addEventListener("click", () => {
+    closeItemOptions();
+    removeItem(item, toggle);
+  });
+  menu.append(edit, remove);
+  container.append(toggle, menu);
+  return container;
+}
+
+document.addEventListener("pointerdown", (event) => {
+  if (activeItemOptions && !activeItemOptions.container.contains(event.target)) closeItemOptions();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && activeItemOptions) {
+    event.preventDefault();
+    closeItemOptions(true);
+  }
+});
+window.addEventListener("scroll", () => closeItemOptions(), { passive: true });
 
 function createItemCard(item) {
   const listItem = document.createElement("li");
@@ -329,11 +473,12 @@ function createItemCard(item) {
   media.append(image, fallback);
   card.append(media, content);
   card.addEventListener("click", () => openItemDetails(item, card));
-  listItem.append(card);
+  listItem.append(card, createItemOptions(item, listItem));
   return listItem;
 }
 
 function renderItems(items) {
+  closeItemOptions();
   currentItems = items;
   const query = normalizeSearch(elements.search.value);
   const visibleItems = items.filter((item) => normalizeSearch(item.title).includes(query));
@@ -415,13 +560,13 @@ async function removeItem(item, button) {
   });
   if (!isConfirmed) {
     isChangingItem = false;
+    if (button.isConnected) button.focus({ preventScroll: true });
     return;
   }
 
-  elements.detailsDialog.setAttribute("aria-busy", "true");
   button.disabled = true;
   button.setAttribute("aria-busy", "true");
-  setDetailsFeedback("Removendo o brinquedo…");
+  setFeedback("Removendo o brinquedo…");
   let removed = false;
   try {
     await deleteGiftItem(item.id);
@@ -435,29 +580,97 @@ async function removeItem(item, button) {
       message = "O brinquedo foi removido, mas a foto não pôde ser apagada do Storage.";
       variant = "error";
     }
-    detailsDialog.close("removed");
     renderItems(currentItems);
+    elements.search.focus({ preventScroll: true });
     setFeedback(message, variant);
     removed = true;
   } catch (error) {
     setFeedback("Não foi possível remover o brinquedo. Tente novamente.", "error");
   } finally {
     isChangingItem = false;
-    elements.detailsDialog.removeAttribute("aria-busy");
     button.disabled = false;
     button.removeAttribute("aria-busy");
   }
   if (removed) await loadItems();
 }
 
+elements.editForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (isChangingItem || editImage.isProcessing() || !editingItemId) return;
+  const item = currentItems.find((current) => current.id === editingItemId);
+  if (!item || !elements.editForm.reportValidity()) return;
+  const title = elements.editName.value.trim();
+  const rawPrice = elements.editPrice.value.trim();
+  const price = rawPrice === "" ? null : Number(rawPrice);
+  if (title.length < 2 || title.length > 160) {
+    setEditItemFeedback("Informe um nome entre 2 e 160 caracteres.", "error");
+    elements.editName.focus();
+    return;
+  }
+  if (price !== null && (!Number.isFinite(price) || price < 0 || price > 99999999.99 ||
+      Math.abs(price * 100 - Math.round(price * 100)) > 0.000001)) {
+    setEditItemFeedback("Informe um preço válido com até duas casas decimais.", "error");
+    elements.editPrice.focus();
+    return;
+  }
+
+  isChangingItem = true;
+  elements.editFields.disabled = true;
+  editImage.setLocked(true);
+  elements.editForm.setAttribute("aria-busy", "true");
+  setButtonLoading(elements.editSubmit, true, "Salvando…");
+  setEditItemFeedback("Salvando as alterações…");
+  let uploadedImage = null;
+  let uploading = false;
+  try {
+    const changes = { title, price };
+    if (editImage.getFile()) {
+      uploading = true;
+      uploadedImage = await uploadToyImage(currentList.id, editImage.getFile());
+      uploading = false;
+      changes.imageUrl = uploadedImage.publicUrl;
+      changes.imagePath = uploadedImage.path;
+    }
+    const updatedItem = await updateGiftItem(item.id, changes);
+    let warning = "";
+    if (uploadedImage && item.image_path && item.image_path !== uploadedImage.path) {
+      try {
+        await removeToyImage(item.image_path);
+      } catch {
+        warning = "O brinquedo foi atualizado, mas a foto anterior não pôde ser apagada do armazenamento.";
+      }
+    }
+    currentItems = currentItems.map((current) => current.id === updatedItem.id ? updatedItem : current);
+    itemsLoadVersion += 1;
+    renderItems(currentItems);
+    editItemDialog.close("saved");
+    const hiddenBySearch = !normalizeSearch(updatedItem.title).includes(normalizeSearch(elements.search.value));
+    const message = warning || "Brinquedo atualizado com sucesso.";
+    setFeedback(hiddenBySearch ? `${message} Limpe a busca para ver o brinquedo.` : message,
+      warning ? "error" : "success", warning ? 8000 : 5000);
+  } catch (error) {
+    let message = uploading ? "Não foi possível enviar a foto. Verifique sua conexão e tente novamente."
+      : "Não foi possível salvar as alterações. Tente novamente.";
+    if (uploadedImage) {
+      try {
+        await removeToyImage(uploadedImage.path);
+      } catch {
+        message += " A foto enviada também não pôde ser apagada; pode haver um arquivo órfão.";
+      }
+    }
+    setEditItemFeedback(message, "error");
+  } finally {
+    isChangingItem = false;
+    elements.editFields.disabled = false;
+    editImage.setLocked(false);
+    elements.editForm.removeAttribute("aria-busy");
+    setButtonLoading(elements.editSubmit, false);
+  }
+});
+
 elements.detailsToggleStatus.addEventListener("click", () => {
   const item = getSelectedItem();
   if (item) toggleItemStatus(item, elements.detailsToggleStatus);
-});
-
-elements.detailsRemove.addEventListener("click", () => {
-  const item = getSelectedItem();
-  if (item) removeItem(item, elements.detailsRemove);
 });
 
 elements.searchForm.addEventListener("submit", (event) => event.preventDefault());

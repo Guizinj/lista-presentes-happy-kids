@@ -7,7 +7,7 @@ framework, bundler ou instalação de dependências. Usa o SDK do Supabase v2 vi
 CDN e as fontes Fredoka e Nunito pelo Google Fonts.
 
 O código contém login e saída de vendedoras, criação, edição de nome/data/capa e listagem de listas,
-cadastro de brinquedos com foto, alteração de disponibilidade, exclusão de
+cadastro e edição de brinquedos com foto, alteração de disponibilidade, exclusão de
 itens e listas, cópia do link público, catálogo e galeria com WhatsApp.
 
 Documentação atualizada em **22/10/2026**, com leitura e testes no navegador.
@@ -26,7 +26,7 @@ Evite abrir os HTMLs por `file://`, pois as páginas usam módulos JavaScript.
 | --- | --- |
 | `index.html` | Apresentação e acesso à administração |
 | `admin.html` | Login, saída, busca/filtro, criação em diálogo e edição de nome/data/capa pelo lápis de cada cartão |
-| `admin-list.html?id=UUID` | Busca e grade de brinquedos, ações em diálogo e compartilhamento de uma lista |
+| `admin-list.html?id=UUID` | Busca e grade de brinquedos, edição pelo lápis, exclusão confirmada, disponibilidade e compartilhamento |
 | `lista.html?lista=SLUG` | Catálogo público; slug hexadecimal de 32 caracteres |
 
 Os links com UUID e slug são gerados pela administração. O catálogo usa apenas
@@ -36,8 +36,8 @@ próprias.
 
 ## Publicação
 
-O arquivo `publicacao.zip` reúne somente os 27 arquivos usados pelo site:
-quatro HTMLs, cinco folhas CSS, 16 módulos JavaScript, `logoteste.png` e `favicon.svg`, usado
+O arquivo `publicacao.zip` reúne somente os 28 arquivos usados pelo site:
+quatro HTMLs, cinco folhas CSS, 17 módulos JavaScript, `logoteste.png` e `favicon.svg`, usado
 como favicon nas quatro páginas. Ele incorpora a imagem original `nuvem.png`
 em uma área quadrada transparente, centralizada e sem alterar a proporção.
 Um recorte no SVG oculta o fragmento de letra solto na lateral da imagem.
@@ -77,6 +77,10 @@ período combina com a busca: todas as datas, próximos sete dias (hoje e os sei
 seguintes), mês atual ou “Escolher data…”, considerando a data local do aparelho
 e a data do evento.
 O contador mostra os resultados e “Limpar” restaura a visão completa.
+As listas aparecem pela proximidade da data do evento: hoje primeiro, depois
+as futuras em ordem crescente. Eventos passados ficam no final, do mais recente
+ao mais antigo. A ordem considera a data local do aparelho e é reaplicada após
+busca, filtros, criação e edição, sem alterar os dados salvos.
 O campo de busca não tem placeholder. O seletor de período tem altura de
 3rem (48px com a fonte padrão), fonte de 16px e largura de 100%, inclusive no
 celular; a seta do seletor é desenhada em SVG e a escolha continua nativa.
@@ -114,8 +118,8 @@ no topo, alinhado à esquerda, e retorna a `admin.html`. “Área da equipe” a
 logo abaixo desse link em `admin-list.html`.
 
 No catálogo público `lista.html`, `logoteste.png` substitui o texto Happy Kids
-Brinquedos no topo. A logo fica centralizada, com 140px de largura na base e
-180px a partir de 48rem, preservando a proporção original. Nome da criança e
+Brinquedos no topo. A logo fica centralizada, com 172px de largura na base,
+180px a partir de 48rem e 26px de espaço abaixo, preservando a proporção original. Nome da criança e
 data continuam abaixo dela. A imagem faz parte do pacote de publicação.
 
 A hierarquia visual do catálogo usa títulos Fredoka de peso 500, menores e
@@ -192,13 +196,35 @@ coleção já carregada, mostra a quantidade encontrada e oferece “Limpar”. 
 sem resultados, lista vazia, falha de leitura e imagem indisponível têm estados
 distintos. A busca permanece aplicada após cadastro, remoção e mudança de status.
 
-Clique, Enter ou espaço no cartão abrem o diálogo com foto maior e as ações
-“Marcar comprado”/“Marcar disponível” e “Remover brinquedo”. Alterações visuais
-aguardam a confirmação do banco; a remoção mantém uma segunda confirmação.
-No rodapé fica somente a ação de disponibilidade. A remoção usa uma lixeira
-minimalista no canto superior direito, ao lado de fechar, com rótulo acessível.
-Durante a operação, o diálogo fica aberto. Ao fechar, foco e rolagem são
-restaurados; após remover, o foco volta à busca.
+Clique, Enter ou espaço no cartão abrem o diálogo com foto maior e a ação
+“Marcar comprado”/“Marcar disponível”. Não há lixeira nesse diálogo.
+
+O lápis no canto inferior direito de cada cartão abre “Editar” e “Excluir”.
+Ele é um botão separado do cartão, com área de toque de 44px, sem abrir os
+detalhes junto. O menu fecha por toque fora, Escape ou rolagem, e se ajusta
+quando estiver perto da borda da tela. Só um menu fica aberto por vez.
+
+“Editar” abre um diálogo preenchido com nome, preço e foto atual. O preço
+aceita zero ou ausência, conforme os campos existentes no banco. A foto pode
+ser trocada pela galeria/câmera; “Desfazer troca” retorna à foto atual antes
+de salvar. Cancelar descarta a edição local e libera a prévia. O status de
+disponibilidade, o ID e o vínculo com a lista são preservados.
+
+`item-image-editor.js` cuida da seleção e da prévia, usando a validação de
+assinatura e otimização de `image-picker.js`. `admin-list.js` coordena o envio
+e chama `updateGiftItem()` em `items-service.js` para atualizar os campos
+existentes. A foto antiga só é apagada após a confirmação da gravação. Em
+falha, o formulário permanece preenchido e um upload novo é limpo quando
+possível. Falhas de limpeza geram aviso. Não há nova migração, bucket ou política.
+
+“Excluir” pede confirmação com foco inicial em Cancelar; somente ao confirmar
+remove o brinquedo e tenta apagar sua foto. Ao terminar, o foco volta à busca.
+Durante o salvamento, fechar e enviar novamente ficam bloqueados. Se a edição
+mudar um nome que não combina com a busca ativa, o filtro é mantido e aparece
+um aviso para limpar a busca. Os fluxos foram conferidos no Chrome com serviços
+simulados em seis tamanhos de tela, incluindo toque, teclado, validações,
+falhas, nova tentativa e limpeza de fotos. Escritas reais ainda exigem teste
+com uma conta de vendedora.
 
 Os três pontinhos no canto de “Presentes da lista” abrem “Ver Lista”, com
 aparência neutra, seta SVG para a direita e abertura em nova aba, e

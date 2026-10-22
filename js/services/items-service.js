@@ -47,6 +47,23 @@ export async function createGiftItem({ listId, title, price, imageUrl, imagePath
   return data;
 }
 
+export async function updateGiftItem(id, { title, price, imageUrl, imagePath }) {
+  const changes = { title: title.trim(), price };
+  if (imageUrl !== undefined && imagePath !== undefined) {
+    changes.image_url = imageUrl;
+    changes.image_path = imagePath;
+  }
+  const { data, error } = await getClient()
+    .from("gift_items")
+    .update(changes)
+    .eq("id", id)
+    .select("id, list_id, title, price, image_url, image_path, status, created_at")
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
 export async function updateGiftItemStatus(id, status) {
   const { data, error } = await getClient()
     .from("gift_items")

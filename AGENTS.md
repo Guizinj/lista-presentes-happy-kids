@@ -19,11 +19,22 @@ as demais seções estabelecem requisitos e regras de trabalho, inclusive pontos
 ainda pendentes. Consulte MAPA-PROJETO.md para arquivos, fluxos e limitações.
 
 - A administração permite autenticação de vendedoras, criação de listas,
-  cadastro de brinquedos com uma foto, alteração de disponibilidade, remoção de
+  cadastro e edição de brinquedos com uma foto, alteração de disponibilidade, remoção de
   brinquedos, exclusão de listas e cópia do link público. Exclusões de itens e
   listas usam um dialog de confirmação. A exclusão de listas depende da cascata
   prevista no schema e tenta limpar fotos pelos caminhos consultados antes da
   exclusão, informando falhas no Storage.
+- Os cartões de brinquedos têm lápis no canto inferior direito com “Editar”
+  e “Excluir”. Editar abre diálogo com nome, preço e foto; excluir exige
+  confirmação. O diálogo de detalhes mantém a disponibilidade e não tem
+  lixeira. A edição preserva status, ID e lista, trocando a foto somente após
+  confirmar a gravação; tenta limpar uploads em falha e a foto antiga após
+  sucesso. Os testes de toque, teclado, falhas e limpeza usaram serviços
+  simulados. Não houve alteração de schema, RLS ou configuração do bucket.
+- Em `admin.html`, a ordem das listas prioriza eventos de hoje e futuros,
+  do mais próximo ao mais distante. Datas passadas ficam ao final, da mais
+  recente à mais antiga. Busca, filtros, criação e edição mantêm essa ordem,
+  calculada no navegador pela data local e sem mudanças nos dados salvos.
 - Há estilos responsivos para cartões administrativos com miniaturas e ações
   agrupadas. Ações destrutivas atualmente têm preenchimento vermelho forte;
   a adequação visual aos requisitos abaixo ainda precisa de revisão em tela.
@@ -43,7 +54,7 @@ ainda pendentes. Consulte MAPA-PROJETO.md para arquivos, fluxos e limitações.
   aviso. A migração `003_add_list_cover.sql` foi informada como executada pela
   responsável em 22/10/2026. Testes locais usaram serviços simulados; falta
   validar upload/gravação e leitura em outro aparelho com vendedora real.
-  Somente o seletor de capa habilita fallback para um original decodificável,
+  O seletor de capa e a edição de foto de brinquedo habilitam fallback para um original decodificável,
   de tipo permitido e até 10 MiB quando a otimização falha.
 - O catálogo público usa exclusivamente as RPCs get_public_gift_list e
   get_public_gift_items; ele não consulta tabelas administrativas diretamente.

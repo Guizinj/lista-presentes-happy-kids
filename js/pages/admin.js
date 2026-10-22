@@ -261,6 +261,13 @@ function getVisibleLists(lists) {
       (elements.period.value === "this-month" && list.event_date.slice(0, 7) === todayKey.slice(0, 7)) ||
       (elements.period.value === "custom" && (!elements.periodDate.value || list.event_date === elements.periodDate.value));
     return matchesSearch && matchesPeriod;
+  }).sort((first, second) => {
+    const firstHasPassed = first.event_date < todayKey;
+    const secondHasPassed = second.event_date < todayKey;
+    if (firstHasPassed !== secondHasPassed) return firstHasPassed ? 1 : -1;
+    return firstHasPassed
+      ? second.event_date.localeCompare(first.event_date)
+      : first.event_date.localeCompare(second.event_date);
   });
 }
 
