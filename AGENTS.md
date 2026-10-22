@@ -14,7 +14,7 @@ famílias e crianças, sem perder eficiência para a vendedora.
 
 ## Estado implementado do produto
 
-Levantamento do código local em 20/10/2026. Esta seção descreve a implementação;
+Levantamento do código local atualizado em 22/10/2026. Esta seção descreve a implementação;
 as demais seções estabelecem requisitos e regras de trabalho, inclusive pontos
 ainda pendentes. Consulte MAPA-PROJETO.md para arquivos, fluxos e limitações.
 
@@ -34,6 +34,17 @@ ainda pendentes. Consulte MAPA-PROJETO.md para arquivos, fluxos e limitações.
   URLs temporárias; não há rascunhos persistentes nem alteração de schema/RLS.
   Imagens grandes são otimizadas para JPEG com lado maior até 1.600 px e qualidade
   0,82; se houver falha, somente a foto afetada é recusada.
+- As listas aceitam capa opcional escolhida no dispositivo ou pela câmera,
+  com prévia na criação/edição. A foto ocupa a faixa esquerda do cartão; sem
+  capa ou em falha da imagem, aparece o calendário. Conteúdo e botões lado a
+  lado ficam à direita. O banco guarda `cover_image_url` e `cover_image_path`;
+  o upload usa o bucket existente, sem mudanças nas permissões. Salvamentos
+  confirmados precedem a limpeza da capa antiga, e falhas de limpeza geram
+  aviso. A migração `003_add_list_cover.sql` foi informada como executada pela
+  responsável em 22/10/2026. Testes locais usaram serviços simulados; falta
+  validar upload/gravação e leitura em outro aparelho com vendedora real.
+  Somente o seletor de capa habilita fallback para um original decodificável,
+  de tipo permitido e até 10 MiB quando a otimização falha.
 - O catálogo público usa exclusivamente as RPCs get_public_gift_list e
   get_public_gift_items; ele não consulta tabelas administrativas diretamente.
   Há estados de carregamento, erro, link inválido, lista inexistente e vazia.
@@ -60,8 +71,9 @@ ainda pendentes. Consulte MAPA-PROJETO.md para arquivos, fluxos e limitações.
   lista na mensagem do WhatsApp.
 - O preço é obrigatório no formulário de cadastro, embora o SQL aceite ausência
   de preço e os requisitos o definam como opcional.
-- Não existe ação com o rótulo “Trocar foto”; a troca usa os seletores originais.
-  Falhas de otimização não preservam o arquivo original como fallback.
+- No cadastro de brinquedos, não existe ação com o rótulo “Trocar foto”; a troca
+  usa os seletores originais. Falhas de otimização nesse cadastro não preservam
+  o arquivo original como fallback.
 - Os tokens obrigatórios estão definidos em css/base.css, mas há cores
   literais adicionais nos estilos; a aplicação integral da identidade, a
   hierarquia destrutiva e a acessibilidade ainda exigem revisão visual.

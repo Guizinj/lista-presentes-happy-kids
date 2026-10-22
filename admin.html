@@ -133,6 +133,25 @@
                 <label for="event-date">Data do evento</label>
                 <input id="event-date" name="eventDate" type="date" required />
               </div>
+              <fieldset id="new-list-cover" class="list-cover-picker">
+                <legend>Capa da lista (opcional)</legend>
+                <input data-cover-gallery-input type="file" accept="image/*" aria-label="Escolher capa da galeria" hidden />
+                <input data-cover-camera-input type="file" accept="image/*" capture="environment" aria-label="Tirar foto para a capa" hidden />
+                <div class="list-cover-sources">
+                  <button data-cover-camera class="button button-neutral" type="button">Tirar foto agora</button>
+                  <button data-cover-gallery class="button button-neutral" type="button">Escolher da galeria</button>
+                </div>
+                <p class="field-help">Escolha uma foto do tema da festa. Ela aparecerá no cartão desta lista.</p>
+                <div data-cover-preview class="list-cover-preview" hidden>
+                  <img data-cover-image alt="Prévia da capa da lista" width="72" height="96" />
+                  <span data-cover-fallback class="field-help" hidden>Prévia indisponível.</span>
+                  <div class="list-cover-preview-info">
+                    <p data-cover-name></p>
+                    <p data-cover-details class="field-help"></p>
+                    <button data-cover-remove class="text-button" type="button">Remover capa</button>
+                  </div>
+                </div>
+              </fieldset>
             </div>
             <p id="new-list-feedback" class="admin-dialog-feedback" role="status" aria-live="polite" hidden></p>
           </div>
@@ -165,6 +184,25 @@
                 <label for="edit-event-date">Data do evento</label>
                 <input id="edit-event-date" name="eventDate" type="date" required />
               </div>
+              <fieldset id="edit-list-cover" class="list-cover-picker">
+                <legend>Capa da lista (opcional)</legend>
+                <input data-cover-gallery-input type="file" accept="image/*" aria-label="Escolher capa da galeria" hidden />
+                <input data-cover-camera-input type="file" accept="image/*" capture="environment" aria-label="Tirar foto para a capa" hidden />
+                <div class="list-cover-sources">
+                  <button data-cover-camera class="button button-neutral" type="button">Tirar foto agora</button>
+                  <button data-cover-gallery class="button button-neutral" type="button">Escolher da galeria</button>
+                </div>
+                <p class="field-help">Trocar ou remover a capa só terá efeito ao salvar as alterações.</p>
+                <div data-cover-preview class="list-cover-preview" hidden>
+                  <img data-cover-image alt="Prévia da capa da lista" width="72" height="96" />
+                  <span data-cover-fallback class="field-help" hidden>Prévia indisponível.</span>
+                  <div class="list-cover-preview-info">
+                    <p data-cover-name></p>
+                    <p data-cover-details class="field-help"></p>
+                    <button data-cover-remove class="text-button" type="button">Remover capa</button>
+                  </div>
+                </div>
+              </fieldset>
             </div>
             <p id="edit-list-feedback" class="admin-dialog-feedback" role="status" aria-live="polite" hidden></p>
           </div>

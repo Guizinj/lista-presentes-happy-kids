@@ -1,8 +1,9 @@
 # Configuração do banco e segurança
 
 Este guia descreve os arquivos SQL e o cliente presentes no repositório em
-20/10/2026. Não confirma que o ambiente remoto já recebeu essa configuração.
-Nenhum SQL foi executado durante a atualização desta documentação.
+22/10/2026. Não confirma toda a configuração do ambiente remoto.
+A responsável informou execução da migração de capas em 22/10/2026;
+o assistente não executou SQL remoto e não validou escritas autenticadas reais.
 
 ## 1. Confirmar a configuração pública
 
@@ -47,6 +48,28 @@ A migração permite `NULL` e não preenche fotos antigas. O schema de uma tabel
 nova exige `image_path NOT NULL`. Nos registros antigos sem caminho, o cliente
 não tenta apagar a foto: `removeToyImage()` retorna sem operação quando o
 caminho está vazio. Excluir esses registros pode deixar arquivos no bucket.
+
+### Bases existentes e capa da lista
+
+Antes de publicar a versão com capas, execute no SQL Editor do projeto correto
+[`003_add_list_cover.sql`](003_add_list_cover.sql). O script adiciona, quando
+ausentes, `cover_image_url text` e `cover_image_path text` a `gift_lists`.
+Ambas permitem `NULL`, preservando listas e brinquedos existentes. Não altera
+RPCs, políticas RLS, privilégios nem configuração de buckets.
+
+A responsável informou execução bem-sucedida em 22/10/2026. Ainda é necessário
+testar uma capa com login de vendedora no ambiente real. Para um projeto novo,
+o `schema.sql` já inclui as duas colunas.
+
+As fotos de capa reutilizam `toys_images` e o prefixo `gift-lists/ID/UUID.ext`.
+Não é necessário criar bucket ou liberar novas permissões. A URL pública fica
+em `cover_image_url`; o caminho de remoção fica em `cover_image_path`.
+As RPCs públicas continuam retornando somente os campos originais do catálogo.
+
+O navegador gera o UUID da lista antes do upload e faz o insert após receber
+a URL e o caminho. Se a gravação falhar, tenta limpar o novo upload; se a troca
+ou remoção for salva, tenta apagar a capa antiga. Excluir a lista também limpa
+o caminho retornado pela exclusão. Erros de limpeza são apresentados à usuária.
 
 ## 3. Criar a primeira vendedora
 
@@ -126,6 +149,8 @@ alterados em uma transação única.
 - Conferir bucket, tipos e limite de arquivos; testar upload, falha de cadastro
   e remoção de fotos por caminho.
 - Confirmar a presença de `image_path` e avaliar registros legados sem caminho.
+- Testar criação com/sem capa, leitura em outro aparelho, troca, remoção e
+  exclusão da lista; confirmar as duas colunas de capa e a limpeza do Storage.
 - Confirmar o número comercial e a abertura do WhatsApp para itens disponíveis.
 
 Essas verificações são pendências; a leitura dos arquivos locais não comprova

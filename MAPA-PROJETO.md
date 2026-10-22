@@ -1,6 +1,6 @@
 # Mapa do projeto — Lista de Presentes Happy Kids
 
-Referência do código local atualizada em **21/10/2026**, para continuidade do
+Referência do código local atualizada em **22/10/2026**, para continuidade do
 trabalho. Este documento descreve a implementação; o [AGENTS.md](AGENTS.md)
 estabelece as regras e os requisitos. Diferenças registradas aqui não autorizam
 alterações no produto. Atualize este mapa quando os fluxos ou arquivos mudarem.
@@ -22,7 +22,7 @@ suíte de testes automatizados. A hospedagem serve arquivos estáticos.
 | Arquivo | Responsabilidade | Módulo |
 | --- | --- | --- |
 | `index.html` | Entrada estática com acesso à administração | Nenhum |
-| `admin.html` | Login, logout, busca/filtro, criação em diálogo, grade e edição de nome/data | `js/pages/admin.js` |
+| `admin.html` | Login, logout, busca/filtro, criação em diálogo, grade e edição de nome/data/capa | `js/pages/admin.js` |
 | `admin-list.html` | Busca de presentes, grade, ações em diálogo e compartilhamento, por `?id=UUID` | `js/pages/admin-list.js` |
 | `lista.html` | Catálogo público, por `?lista=SLUG` | `js/pages/public-list.js` |
 
@@ -63,7 +63,7 @@ e continuam preservando a posição da página ao abrir e fechar os diálogos.
 | Arquivo em `js/services/` | Operações |
 | --- | --- |
 | `auth-service.js` | Consultar sessão, entrar com e-mail/senha e sair |
-| `lists-service.js` | Criar, listar com contagem de brinquedos, editar somente nome/data e excluir `gift_lists` |
+| `lists-service.js` | Criar, listar com contagem, editar nome/data/capa e excluir `gift_lists`, retornando o caminho da capa excluída |
 | `items-service.js` | Consultar lista por ID; listar, criar, excluir itens e mudar status |
 | `public-lists-service.js` | Chamar as duas RPCs públicas e normalizar os resultados |
 | `storage-service.js` | Upload, obtenção da URL pública e remoção por caminho |
@@ -79,6 +79,7 @@ RPC pública ordena itens do mais antigo para o mais recente.
 | --- | --- |
 | `admin-dialog.js` | Abertura, fechamento, bloqueio durante envio, rolagem do fundo e retorno de foco dos diálogos administrativos |
 | `image-picker.js` | Validação, decodificação e otimização de cada foto selecionada |
+| `list-cover-picker.js` | Seleção de capa por câmera/galeria, assinatura do arquivo, prévia, remoção, estados e liberação de URLs temporárias |
 | `item-batch-editor.js` | Seleção múltipla/câmera, prévias, campos por brinquedo, remoção, estado temporário e validação do conjunto |
 | `item-card.js` | Formatação de preço e cartão público com imagem, fallback, título e status |
 | `public-gallery.js` | Modal, navegação, gesto, fallback de imagem e CTA de WhatsApp |
@@ -102,9 +103,10 @@ Há fallback para falhas de imagem no catálogo, na galeria e na administração
 | `supabase/SETUP.md` | Preparação e verificações do ambiente Supabase |
 | `supabase/schema.sql` | Tabelas, índices, funções, gatilhos, RLS, privilégios e bucket |
 | `supabase/002_add_image_path.sql` | Adição de `image_path` a bases antigas |
+| `supabase/003_add_list_cover.sql` | Adição dos campos opcionais `cover_image_url` e `cover_image_path` nas listas, sem mudar permissões |
 | `favicon.svg` | Favicon quadrado com o PNG original incorporado, centralizado e sem distorção, compartilhado pelas quatro páginas |
-| `logoteste.png` | Logo fornecida para teste visual, mantida na pasta de trabalho; sem uso nas páginas e fora do pacote de publicação |
-| `publicacao.zip` | Pacote de hospedagem com os quatro HTMLs, cinco CSS, 15 módulos JS e favicon, sem documentação ou SQL |
+| `logoteste.png` | Logo Happy Kids Brinquedos exibida no topo do catálogo público, incluída no pacote de publicação |
+| `publicacao.zip` | Pacote de hospedagem com os quatro HTMLs, cinco CSS, 16 módulos JS, favicon e logo, sem documentação ou SQL |
 | `.rollback/batch-add-2026-10-20/` | Estado anterior ao cadastro em conjunto, manifesto SHA-256 e script de restauração; fora do pacote de publicação |
 | `.gitattributes` | Normalização automática de arquivos de texto |
 
@@ -116,7 +118,7 @@ com área quadrada transparente e proporção original preservada;
 o SVG oculta o fragmento de letra isolado na lateral, sem modificar o PNG.
 As fotos dos brinquedos são carregadas do Supabase Storage. O pacote deve ser
 gerado novamente após futuras alterações no site; publique seu conteúdo com
-`index.html` e `favicon.svg` na raiz e mantenha as pastas `css/` e `js/`.
+`index.html`, `favicon.svg` e `logoteste.png` na raiz e mantenha as pastas `css/` e `js/`.
 
 A limpeza preservou o conteúdo dos 23 arquivos usados pelo site, conferido por
 SHA-256 antes e depois e também em cada entrada do ZIP. As referências locais,
@@ -128,10 +130,11 @@ Nenhuma alteração foi feita no banco, nas políticas ou no Storage nessa limpe
 | Entidade | Campos e relações |
 | --- | --- |
 | `profiles` | `id` UUID ligado a `auth.users` com cascata, `role` limitado a `seller`, `created_at` |
-| `gift_lists` | `id`, `child_name`, `event_date`, `public_slug` único, `is_published`, `created_at`, `updated_at` |
+| `gift_lists` | `id`, `child_name`, `event_date`, `cover_image_url` e `cover_image_path` opcionais, `public_slug` único, `is_published`, `created_at`, `updated_at` |
 | `gift_items` | `id`, `list_id` com cascata, `title`, `price` opcional, `image_url`, `image_path`, `status`, `created_at`, `updated_at` |
 
-O banco gera IDs e slug. O slug tem 32 caracteres hexadecimais e
+O banco possui defaults para IDs e slug. Ao criar uma lista, o cliente gera
+seu UUID antes de enviar a capa; o slug continua gerado no banco, com 32 caracteres hexadecimais, e
 `is_published` inicia como `true`; não há controle de publicação na UI.
 `status` aceita somente `available` e `sold`. Gatilhos atualizam `updated_at`.
 
@@ -228,14 +231,67 @@ logo. Os estilos em `admin.css` mantêm apenas a identificação da área ou os
 controles pertinentes. Em `admin-list.html`, “Voltar para as Listas” fica no
 topo, alinhado à esquerda, e leva a `admin.html`. A identificação “Área da equipe”
 aparece abaixo desse link; `.admin-list-topbar` organiza as duas linhas.
-`logoteste.png` é mantida
-somente como arquivo local de referência, fora do pacote de publicação.
+O catálogo `lista.html` usa `logoteste.png` no lugar do texto da marca no topo.
+`.public-list-logo` em `public-list.css` centraliza a imagem, com largura de
+140px na base e 180px a partir de 48rem, mantendo a proporção original.
+A logo faz parte do pacote de publicação; os cabeçalhos administrativos seguem sem logo.
 
-Na tela de listas, o lápis abre um diálogo preenchido com o nome e a data da
-criança. `admin.js` valida os campos e chama `updateGiftList()`; o serviço altera
-somente `child_name` e `event_date`, mantendo o ID, o slug e os brinquedos.
+Em `public-list.css`, o catálogo público substitui a escala de títulos
+herdada de `layout.css` por uma hierarquia menor: `h1` de 24 a 36px, título
+de seção de 18 a 22px, nomes dos cartões de 15 a 17px e nome na galeria de
+20 a 26px, todos com Fredoka de peso 500. O título principal usa quebra
+balanceada e os nomes permitem quebra de palavras longas. Data e contador
+usam Nunito, cor neutra e menor destaque; o contador não tem fundo de selo.
+
+Preços perderam margens negativas e usam o token laranja escurecido com um
+neutro para contraste. Selos de disponível usam o verde de marca suavizado;
+comprados usam selo neutro sem caixa alta, mantendo o texto e a foto atenuada.
+Fechar e navegar na galeria usam botões neutros com altura mínima de 44px.
+O CTA mantém rótulo, destino e regras existentes, com contraste ampliado por
+mistura de `--logo-verde` e neutro e sem animação de pulso. Grade 2/3/4,
+miniaturas 4:3, clamping e lógica JavaScript permanecem iguais.
+
+Foram conferidos seis viewports de 320 a 1440px, inclusive paisagem, com 15
+itens simulados, nomes longos, galeria, ausência de preço, itens comprados,
+estados vazios/inexistente/erro e contraste mínimo de 4,5:1 nos textos revisados.
+
+Na tela de listas, o lápis abre um diálogo com nome, data e capa atual.
+`admin.js` valida os campos e chama `updateGiftList()`; o serviço altera nome
+e data, incluindo os campos de capa somente quando ela muda. O ID, o slug e os brinquedos são mantidos.
 O cartão muda após a confirmação da operação. Falhas preservam os campos no
-diálogo. Não foi necessário modificar schema, RLS ou Storage.
+diálogo. As capas requerem dois campos novos; RLS e configuração do bucket não mudam.
+
+### Capas das listas (22/10/2026)
+
+`createListVisual()` usa `cover_image_url` para montar a faixa esquerda do
+cartão, com imagem em `object-fit: cover`. Sem foto ou em erro de carregamento,
+mostra `createListCalendar()`. A grade usa `visual` nas duas linhas da esquerda
+e `details`/`actions` à direita. As ações não quebram de linha e preservam 44px
+de altura; a seta de Gerenciar é ocultada em larguras até 22.5rem para caber.
+
+`list-cover-picker.js` não consulta o Supabase. Valida assinatura JPG/PNG/WebP,
+chama `prepareImageFile(file, { fallbackToOriginal: true })`, mantém apenas um
+arquivo local e libera URLs ao remover, trocar, cancelar ou concluir. O fallback
+do original exige decodificação, tipo permitido e tamanho até 10 MiB; o padrão
+de `prepareImageFile` e o fluxo de brinquedos permanecem inalterados.
+
+`saveListWithCover()` em `admin.js` envia primeiro a foto pelo serviço de
+Storage existente. Criar uma lista usa UUID gerado no navegador, permitindo
+associar o upload ao mesmo ID antes do insert. Se insert/update falhar, tenta
+apagar o upload novo e mantém o formulário. A capa antiga só é apagada depois
+de confirmar a mudança no banco. Cancelamento não efetua gravações.
+
+`deleteGiftList()` retorna `cover_image_path` da linha excluída; `removeList()`
+inclui esse caminho na limpeza das fotos dos brinquedos, sem duplicá-lo.
+Falha de limpeza gera aviso explícito e não desfaz o sucesso no banco.
+
+O schema para instalações novas inclui as colunas. A migração idempotente
+`003_add_list_cover.sql` só adiciona os dois campos e recarrega o cache do
+PostgREST. A responsável informou execução no Supabase em 22/10/2026. As RPCs
+públicas e as políticas de acesso não foram alteradas. Testes no Chrome
+simularam criação, edição, falhas, nova tentativa, cancelamento, exclusão e
+limpeza, com layouts de 320 a 1440px. Escritas com vendedora real ainda precisam
+ser verificadas.
 
 Na gestão de presentes, “Adicionar brinquedos” abre um diálogo quase do tamanho
 da tela, com conteúdo rolável e rodapé fixo. A galeria permite selecionar várias
@@ -370,7 +426,7 @@ altera banco ou disponibilidade.
   pasta temporária, sem restaurar o projeto em uso nem alterar o Supabase.
 - Requisitos ainda não atendidos: botão “Ver foto ampliada”, WhatsApp no
   cartão, URL da lista na mensagem, ação rotulada “Trocar foto” e fallback
-  do original se a otimização falhar.
+  do original no cadastro de brinquedos se a otimização falhar.
 - O preço é obrigatório no formulário, mas opcional no SQL.
 - Os tokens existem, mas cores literais adicionais e a apresentação forte das
   ações destrutivas precisam ser avaliadas em relação ao AGENTS.md.

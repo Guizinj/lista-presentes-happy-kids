@@ -6,11 +6,11 @@ Aplicação estática em HTML5, CSS puro e JavaScript ES6+ com módulos, sem
 framework, bundler ou instalação de dependências. Usa o SDK do Supabase v2 via
 CDN e as fontes Fredoka e Nunito pelo Google Fonts.
 
-O código contém login e saída de vendedoras, criação, edição de nome/data e listagem de listas,
+O código contém login e saída de vendedoras, criação, edição de nome/data/capa e listagem de listas,
 cadastro de brinquedos com foto, alteração de disponibilidade, exclusão de
 itens e listas, cópia do link público, catálogo e galeria com WhatsApp.
 
-Documentação atualizada em **21/10/2026**, com leitura e testes no navegador.
+Documentação atualizada em **22/10/2026**, com leitura e testes no navegador.
 As gravações administrativas foram simuladas; ainda precisam ser validadas com
 uma conta de vendedora no ambiente real. O catálogo foi consultado por suas RPCs públicas.
 Consulte o [mapa do projeto](MAPA-PROJETO.md) para arquivos, dados e fluxos, e
@@ -25,7 +25,7 @@ Evite abrir os HTMLs por `file://`, pois as páginas usam módulos JavaScript.
 | Página | Função |
 | --- | --- |
 | `index.html` | Apresentação e acesso à administração |
-| `admin.html` | Login, saída, busca/filtro de listas, criação em diálogo e edição de nome/data pelo lápis de cada cartão |
+| `admin.html` | Login, saída, busca/filtro, criação em diálogo e edição de nome/data/capa pelo lápis de cada cartão |
 | `admin-list.html?id=UUID` | Busca e grade de brinquedos, ações em diálogo e compartilhamento de uma lista |
 | `lista.html?lista=SLUG` | Catálogo público; slug hexadecimal de 32 caracteres |
 
@@ -36,8 +36,8 @@ próprias.
 
 ## Publicação
 
-O arquivo `publicacao.zip` reúne somente os 25 arquivos usados pelo site:
-quatro HTMLs, cinco folhas CSS, 15 módulos JavaScript e `favicon.svg`, usado
+O arquivo `publicacao.zip` reúne somente os 27 arquivos usados pelo site:
+quatro HTMLs, cinco folhas CSS, 16 módulos JavaScript, `logoteste.png` e `favicon.svg`, usado
 como favicon nas quatro páginas. Ele incorpora a imagem original `nuvem.png`
 em uma área quadrada transparente, centralizada e sem alterar a proporção.
 Um recorte no SVG oculta o fragmento de letra solto na lateral da imagem.
@@ -47,12 +47,16 @@ deixando `index.html` na raiz publicada. Use HTTPS. Não há etapa de build.
 
 O SDK do Supabase e as fontes são carregados de CDNs; as fotos vêm do Storage.
 O funcionamento depende de acesso à internet e do ambiente Supabase configurado.
+Esta versão precisa dos campos de capa da migração
+[`003_add_list_cover.sql`](supabase/003_add_list_cover.sql). A responsável
+informou execução bem-sucedida no Supabase em 22/10/2026; ainda falta validar
+upload e gravação de capas com uma sessão real de vendedora.
 Git, documentação e SQL foram mantidos na pasta de trabalho para manutenção,
 mas ficam fora do pacote. Os rollbacks antigos e arquivos locais sem uso foram
 removidos conforme solicitado. O rollback anterior ao cadastro em conjunto foi
 guardado novamente a pedido da responsável e também fica fora do pacote.
 Após futuras alterações no site, gere novamente o pacote
-antes de publicar, usando os quatro HTMLs, `favicon.svg` e as pastas `css/` e `js/`
+antes de publicar, usando os quatro HTMLs, `favicon.svg`, `logoteste.png` e as pastas `css/` e `js/`
 atualizados.
 
 ## Encontrar e criar listas
@@ -84,7 +88,7 @@ data e volta a todas as datas; selecionar outro período também limpa o campo.
 Se o calendário não abrir automaticamente, o campo continua disponível para
 digitação ou abertura pelo ícone de calendário.
 
-“Nova lista” abre um diálogo com nome e data. Cancelar descarta o rascunho;
+“Nova lista” abre um diálogo com nome, data e capa opcional. Cancelar descarta o rascunho;
 erros preservam os campos; durante o envio o fechamento fica bloqueado. A criação
 usa o serviço existente e atualiza os cartões após a resposta do Supabase. Os
 filtros ativos são mantidos, com aviso quando ocultarem a lista recém-criada.
@@ -94,8 +98,10 @@ A grade administrativa mostra uma coluna no celular, duas a partir de
 48rem e três a partir de 64rem. Os nomes continuam completos e as ações mantêm
 área de toque confortável.
 
-Cada cartão mostra um pequeno calendário com o dia e o mês do evento; a data
-completa, incluindo o ano, continua no texto. O calendário é apenas visual.
+Cada cartão mostra a capa na faixa esquerda ou um pequeno calendário quando
+não há capa ou a imagem falha. Nome, data completa, quantidade e os dois botões
+ficam à direita. “Gerenciar” e “Visualizar” permanecem lado a lado, com altura
+mínima de 44px e aparência compacta; a capa preenche a faixa sem esticar.
 “Suas listas” mantém apenas o título, e os calendários usam um azul suave da
 marca. Nomes usam Fredoka com mais destaque e a quantidade ganhou mais peso.
 Os espaçamentos dos filtros foram compactados, mantendo o período com 48px de
@@ -105,8 +111,24 @@ listas simuladas, nomes longos, busca, filtros, criação e edição de datas.
 Os cabeçalhos da entrada e da administração são compactos, sem logo ou faixa
 vazia reservada para ela. Na gestão de uma lista, “Voltar para as Listas” fica
 no topo, alinhado à esquerda, e retorna a `admin.html`. “Área da equipe” aparece
-logo abaixo desse link em `admin-list.html`. A imagem `logoteste.png`
-continua na pasta de trabalho, sem uso no site e fora do pacote de publicação.
+logo abaixo desse link em `admin-list.html`.
+
+No catálogo público `lista.html`, `logoteste.png` substitui o texto Happy Kids
+Brinquedos no topo. A logo fica centralizada, com 140px de largura na base e
+180px a partir de 48rem, preservando a proporção original. Nome da criança e
+data continuam abaixo dela. A imagem faz parte do pacote de publicação.
+
+A hierarquia visual do catálogo usa títulos Fredoka de peso 500, menores e
+com mais espaço entre linhas. O título principal varia de 24 a 36px, a seção
+de presentes de 18 a 22px e o nome na galeria de 20 a 26px. A data e o contador
+têm apresentação discreta; os nomes longos quebram sem aumentar a largura da tela.
+Cards mantêm fotos 4:3, grade de duas/três/quatro colunas e títulos em até duas
+linhas, com o preço separado. “Comprado” usa selo neutro, mantendo o texto e a
+foto atenuada. Fechar e navegar na galeria usam botões neutros com pelo menos
+44px de altura; o WhatsApp mantém seu link e ganhou contraste, sem pulso contínuo.
+As mudanças são somente de CSS. Foram conferidos seis viewports de 320 a
+1440px, 15 itens simulados, nomes longos, estados vazios/erro e contrastes de
+texto de pelo menos 4,5:1 nos elementos revisados.
 
 Os cartões de aniversariantes usam ações em tons neutros e uma prévia abaixo da
 data: “Lista sem brinquedos”, “Lista com 1 brinquedo” ou “Lista com N brinquedos”.
@@ -115,6 +137,37 @@ Ela vem junto da leitura das listas, sem carregar fotos ou consultar cada cartã
 separadamente. Quando a contagem não está disponível, isso é informado em vez
 de mostrar zero. Ao voltar para a página pelo histórico do navegador, os dados
 são atualizados. Uma lista recém-criada começa com zero brinquedos.
+
+### Capa temática da lista
+
+Ao criar ou editar pelo lápis, a funcionária pode tirar uma foto ou escolher
+uma imagem do dispositivo. Há prévia, nome do arquivo, troca e remoção. A capa
+é opcional e só é enviada ao salvar; cancelar não muda a lista. Sem trocar ou
+remover, editar o nome ou a data preserva a capa existente.
+
+São aceitas fotos JPG, PNG e WebP com validação da assinatura, decodificação e
+limites de tamanho. A preparação reaproveita a otimização das fotos, com lado
+maior até 1.600px. Para capas, se a otimização falhar, preserva um original
+decodificável de tipo permitido e até 10 MiB. O cadastro de brinquedos mantém
+seu comportamento anterior.
+
+`list-cover-picker.js` cuida da seleção e prévia; `admin.js` coordena o upload
+e o salvamento; `lists-service.js` grava `cover_image_url` e `cover_image_path`
+em `gift_lists`. A imagem usa o bucket existente `toys_images`, dentro do
+prefixo `gift-lists/`, com nome único e sem alterar as políticas RLS.
+Na criação, o navegador gera o UUID da lista antes do upload; o slug público
+continua sendo gerado pelo banco.
+
+Se a gravação falhar, o upload novo é removido e os campos permanecem para
+tentar novamente. A capa anterior só é apagada após confirmar a troca ou
+remoção no banco. Excluir uma lista também tenta apagar a capa. Falhas na
+limpeza são informadas, sem desfazer uma alteração já salva. Banco e Storage
+não compartilham uma transação.
+
+Os fluxos foram testados no Chrome com serviços simulados, incluindo falhas,
+cancelamento, nova tentativa, limpeza de prévia e botões lado a lado de 320 a
+1440px. A capa é usada apenas nos cartões administrativos; o catálogo público
+e suas RPCs continuam com os mesmos campos.
 
 ## Configurar o Supabase
 
@@ -208,7 +261,7 @@ não bloqueiem o toque.
   “Ver foto ampliada” e o CTA de WhatsApp no cartão previstos no AGENTS.md.
 - A mensagem do WhatsApp ainda não inclui o link da lista.
 - O formulário exige preço, embora o banco aceite ausência de preço.
-- Falhas na otimização da foto descartam a seleção, sem fallback para o
+- No cadastro de brinquedos, falhas na otimização descartam a seleção, sem fallback para o
   original. Não há botão com o rótulo “Trocar foto”.
 - O schema publica listas por padrão (`is_published = true`); a administração
   não oferece um controle para publicar ou despublicar.

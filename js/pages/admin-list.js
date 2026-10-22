@@ -482,8 +482,10 @@ async function removeList() {
 
   try {
     const items = await getGiftItems(currentList.id);
-    await deleteGiftList(currentList.id);
-    const imagePaths = items.map((item) => item.image_path).filter(Boolean);
+    const deletedList = await deleteGiftList(currentList.id);
+    const imagePaths = [...new Set([
+      ...items.map((item) => item.image_path), deletedList.cover_image_path,
+    ].filter(Boolean))];
     const removals = await Promise.allSettled(
       imagePaths.map((path) => removeToyImage(path)),
     );

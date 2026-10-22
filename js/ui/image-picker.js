@@ -78,7 +78,7 @@ async function optimizeImage(file) {
   return { file: optimizedFile, wasOptimized: true };
 }
 
-export async function prepareImageFile(file) {
+export async function prepareImageFile(file, { fallbackToOriginal = false } = {}) {
   if (!file.type.startsWith("image/")) {
     throw new Error("Escolha um arquivo de imagem válido.");
   }
@@ -86,7 +86,15 @@ export async function prepareImageFile(file) {
     throw new Error("A foto deve ter no máximo 15 MB antes da otimização.");
   }
 
-  const result = await optimizeImage(file);
+  let result;
+  try {
+    result = await optimizeImage(file);
+  } catch (error) {
+    if (!fallbackToOriginal || !STORAGE_IMAGE_TYPES.has(file.type) || file.size > MAX_UPLOAD_BYTES) throw error;
+    // Só preserva um original que o navegador consegue decodificar e que o bucket aceita.
+    await loadImage(file);
+    result = { file, wasOptimized: false, usedOriginal: true };
+  }
   if (result.file.size > MAX_UPLOAD_BYTES) {
     throw new Error("A foto deve ter no máximo 10 MB para envio.");
   }
@@ -94,7 +102,8 @@ export async function prepareImageFile(file) {
   return {
     file: result.file,
     originalName: file.name,
-    details: result.wasOptimized
+    details: result.usedOriginal ? `Foto original: ${formatBytes(result.file.size)}. Não foi possível otimizar.`
+      : result.wasOptimized
       ? `Otimizada: ${formatBytes(result.file.size)}.`
       : formatBytes(result.file.size),
   };

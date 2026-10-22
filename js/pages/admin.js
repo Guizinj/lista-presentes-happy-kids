@@ -3,6 +3,8 @@ import { supabaseInitializationError } from "../supabase-client.js";
 import { getCurrentSession, signInWithPassword, signOut } from "../services/auth-service.js";
 import { createGiftList, getGiftLists, updateGiftList } from "../services/lists-service.js";
 import { createAdminDialog } from "../ui/admin-dialog.js";
+import { createListCoverPicker } from "../ui/list-cover-picker.js";
+import { removeToyImage, uploadToyImage } from "../services/storage-service.js";
 
 const elements = {
   feedback: document.querySelector("#admin-feedback"),
@@ -45,6 +47,17 @@ let isCreatingList = false;
 let hasLoadedLists = false;
 let listLoadVersion = 0;
 
+const newCoverPicker = createListCoverPicker({
+  root: document.querySelector("#new-list-cover"),
+  onFeedback: setNewListFeedback,
+  onProcessing: (processing) => { elements.newListSubmit.disabled = isCreatingList || processing; },
+});
+const editCoverPicker = createListCoverPicker({
+  root: document.querySelector("#edit-list-cover"),
+  onFeedback: setEditFeedback,
+  onProcessing: (processing) => { elements.editSubmit.disabled = isSavingList || processing; },
+});
+
 function setNewListFeedback(message, variant = "neutral") {
   elements.newListFeedback.textContent = message;
   elements.newListFeedback.hidden = !message;
@@ -58,6 +71,7 @@ const newListDialog = createAdminDialog({
   onCloseBlocked: () => setNewListFeedback("Aguarde a conclusão da criação para fechar."),
   onClose: () => {
     elements.newListForm.reset();
+    newCoverPicker.reset();
     setNewListFeedback("");
   },
 });
@@ -78,6 +92,7 @@ const editDialog = createAdminDialog({
   onClose: () => {
     editingList = null;
     elements.editForm.reset();
+    editCoverPicker.reset();
     setEditFeedback("");
   },
 });
@@ -88,6 +103,7 @@ function openEditList(list, trigger) {
   elements.editForm.reset();
   elements.editName.value = list.child_name;
   elements.editDate.value = list.event_date;
+  editCoverPicker.reset(list.cover_image_url);
   setEditFeedback("");
   editDialog.open(trigger);
 }
@@ -99,8 +115,8 @@ function createEditButton(list) {
   button.type = "button";
   button.className = "list-edit-button";
   button.dataset.listId = list.id;
-  button.title = "Editar nome e data";
-  button.setAttribute("aria-label", `Editar nome e data da lista de ${list.child_name}`);
+  button.title = "Editar nome, data e capa";
+  button.setAttribute("aria-label", `Editar nome, data e capa da lista de ${list.child_name}`);
   button.setAttribute("aria-haspopup", "dialog");
   button.setAttribute("aria-controls", "edit-list-dialog");
   svg.setAttribute("viewBox", "0 0 24 24");
@@ -195,6 +211,22 @@ function getPublicListUrl(slug) {
   return url.href;
 }
 
+function createListVisual(list) {
+  if (!list.cover_image_url) return createListCalendar(list.event_date);
+  const cover = document.createElement("div");
+  const image = document.createElement("img");
+  cover.className = "list-cover";
+  image.alt = `Capa da festa de ${list.child_name}`;
+  image.width = 72;
+  image.height = 120;
+  image.loading = "lazy";
+  image.decoding = "async";
+  image.addEventListener("error", () => cover.replaceWith(createListCalendar(list.event_date)), { once: true });
+  image.src = list.cover_image_url;
+  cover.append(image);
+  return cover;
+}
+
 function getAdminListUrl(id) {
   const url = new URL("./admin-list.html", window.location.href);
   url.searchParams.set("id", id);
@@ -281,7 +313,7 @@ function renderGiftLists(lists) {
 
     details.append(name, date, itemCount);
     actions.append(manageLink, publicLink);
-    item.append(createListCalendar(list.event_date), details, actions, createEditButton(list));
+    item.append(createListVisual(list), details, actions, createEditButton(list));
     elements.listsList.append(item);
   }
 }
@@ -352,6 +384,7 @@ elements.loginForm.addEventListener("submit", async (event) => {
 elements.openNewList.addEventListener("click", () => {
   if (isCreatingList) return;
   elements.newListForm.reset();
+  newCoverPicker.reset();
   setNewListFeedback("");
   newListDialog.open(elements.openNewList);
 });
@@ -401,20 +434,69 @@ function getValidatedListValues(form, nameInput, dateInput, onError) {
   return { childName, eventDate };
 }
 
+async function saveListWithCover(values, picker, existingList = null) {
+  const listId = existingList?.id || crypto.randomUUID();
+  let uploadedImage = null;
+  let savedList;
+  let uploading = false;
+
+  try {
+    if (picker.getFile()) {
+      uploading = true;
+      uploadedImage = await uploadToyImage(listId, picker.getFile());
+      uploading = false;
+      values.coverImageUrl = uploadedImage.publicUrl;
+      values.coverImagePath = uploadedImage.path;
+    } else if (picker.hasChanged()) {
+      values.coverImageUrl = null;
+      values.coverImagePath = null;
+    }
+    savedList = existingList
+      ? await updateGiftList(listId, values)
+      : await createGiftList({ id: listId, ...values });
+  } catch (error) {
+    let message = uploading
+      ? "Não foi possível enviar a capa. Verifique sua conexão e tente novamente."
+      : "Não foi possível salvar a lista. Verifique sua conexão e o acesso da sua conta.";
+    if (["42703", "PGRST204"].includes(error.code) && /cover_image/.test(error.message || "")) {
+      message = "A configuração das capas ainda não foi aplicada no banco. Execute a atualização 003_add_list_cover.sql.";
+    }
+    if (uploadedImage) {
+      try {
+        await removeToyImage(uploadedImage.path);
+      } catch {
+        message += " A foto enviada também não pôde ser apagada do armazenamento; pode haver um arquivo órfão.";
+      }
+    }
+    throw new Error(message);
+  }
+
+  let warning = "";
+  if (existingList?.cover_image_path && picker.hasChanged()) {
+    try {
+      await removeToyImage(existingList.cover_image_path);
+    } catch {
+      warning = "A lista foi salva, mas a capa anterior não pôde ser apagada do armazenamento.";
+    }
+  }
+  return { list: savedList, warning };
+}
+
 elements.newListForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (isCreatingList) return;
+  if (isCreatingList || newCoverPicker.isProcessing()) return;
   const values = getValidatedListValues(elements.newListForm, elements.childName, elements.eventDate, setNewListFeedback);
   if (!values) return;
   let shouldReloadLists = false;
 
   isCreatingList = true;
+  newCoverPicker.setDisabled(true);
   elements.newListForm.setAttribute("aria-busy", "true");
   setButtonLoading(elements.newListSubmit, true, "Criando…");
   setNewListFeedback("Criando a lista…");
 
   try {
-    const list = await createGiftList(values);
+    const { list } = await saveListWithCover(values, newCoverPicker);
     if (hasLoadedLists) {
       listLoadVersion += 1;
       renderGiftLists([list, ...currentLists]);
@@ -431,11 +513,12 @@ elements.newListForm.addEventListener("submit", async (event) => {
     );
   } catch (error) {
     setNewListFeedback(
-      "Não foi possível criar a lista. Verifique se esta conta foi cadastrada como vendedora.",
+      error.message,
       "error",
     );
   } finally {
     isCreatingList = false;
+    newCoverPicker.setDisabled(false);
     elements.newListForm.removeAttribute("aria-busy");
     setButtonLoading(elements.newListSubmit, false);
   }
@@ -445,28 +528,30 @@ elements.newListForm.addEventListener("submit", async (event) => {
 
 elements.editForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!editingList || isSavingList) return;
+  if (!editingList || isSavingList || editCoverPicker.isProcessing()) return;
   const values = getValidatedListValues(elements.editForm, elements.editName, elements.editDate, setEditFeedback);
   if (!values) return;
 
   isSavingList = true;
+  editCoverPicker.setDisabled(true);
   elements.editForm.setAttribute("aria-busy", "true");
   setButtonLoading(elements.editSubmit, true, "Salvando…");
   setEditFeedback("Salvando as alterações…");
 
   try {
-    const updatedList = await updateGiftList(editingList.id, values);
+    const { list: updatedList, warning } = await saveListWithCover(values, editCoverPicker, editingList);
     listLoadVersion += 1;
     renderGiftLists(currentLists.map((list) =>
       list.id === updatedList.id ? { ...list, ...updatedList } : list,
     ));
     elements.filters.disabled = false;
     editDialog.close("saved");
-    setFeedback("Nome e data atualizados com sucesso.", "success");
+    setFeedback(warning || "Lista atualizada com sucesso.", warning ? "error" : "success", warning ? 8000 : 2000);
   } catch (error) {
-    setEditFeedback("Não foi possível salvar. Verifique sua conexão e tente novamente.", "error");
+    setEditFeedback(error.message, "error");
   } finally {
     isSavingList = false;
+    editCoverPicker.setDisabled(false);
     elements.editForm.removeAttribute("aria-busy");
     setButtonLoading(elements.editSubmit, false);
   }

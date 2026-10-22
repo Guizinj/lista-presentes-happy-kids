@@ -12,6 +12,8 @@ create table if not exists public.gift_lists (
   id uuid primary key default gen_random_uuid(),
   child_name text not null check (char_length(trim(child_name)) between 2 and 100),
   event_date date not null,
+  cover_image_url text,
+  cover_image_path text,
   public_slug text not null unique
     default replace(gen_random_uuid()::text, '-', '')
     check (public_slug ~ '^[a-f0-9]{32}$'),

@@ -4,16 +4,44 @@
   text-align: center;
 }
 
-.public-list-header .eyebrow {
-  color: var(--logo-laranja);
-  font-family: var(--fonte-titulos);
-  margin-block: 0 0.375rem;
+.public-list-logo {
+  display: block;
+  width: 10.75rem;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 1.625rem;
+  object-fit: contain;
+}
+
+@media (min-width: 48rem) {
+  .public-list-logo {
+    width: 11.25rem;
+  }
 }
 
 .public-list-header h1 {
-  color: #2b2729;
+  max-width: 28ch;
+  margin: 0.25rem auto 0.5rem;
+  color: #273047;
   font-family: var(--fonte-titulos);
-  margin-block: 0.25rem 0.375rem;
+  font-size: clamp(1.5rem, 5.5vw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.22;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.public-list-header #list-event-date {
+  max-width: 38ch;
+  margin-inline: auto;
+  color: #626d7b;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.public-list-header + .status-panel h2 {
+  font-weight: 500;
+  line-height: 1.3;
 }
 
 .public-list-header + .status-panel {
@@ -23,33 +51,34 @@
 
 .public-catalog {
   width: 100%;
-  margin-top: 1rem;
+  margin-top: 1.25rem;
 }
 
 .catalog-heading {
-  display: grid;
-  gap: 0.625rem;
-  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+  margin-bottom: 0.875rem;
   padding-inline: 0.125rem;
-  text-align: center;
+  text-align: left;
 }
 
 .catalog-heading h2 {
-  color: #272426;
+  color: #273047;
   font-family: var(--fonte-titulos);
-  font-size: clamp(1.45rem, 6vw, 2rem);
-  line-height: 1.1;
+  font-size: clamp(1.125rem, 2.4vw, 1.375rem);
+  font-weight: 500;
+  line-height: 1.3;
 }
 
 .catalog-count {
-  justify-self: center;
-  padding: 0.375rem 0.625rem;
-  border: 1px solid rgb(36 177 161 / 23%);
-  border-radius: 999px;
-  background: rgb(36 177 161 / 10%);
-  color: #176d63;
+  max-width: 100%;
+  color: #626d7b;
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .gift-grid {
@@ -71,10 +100,10 @@
   min-width: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(180, 176, 176, 0.349);
-  border-radius: 1rem;
+  border: 1px solid #e2e6eb;
+  border-radius: 0.875rem;
   background: #ffffff;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 6%);
+  box-shadow: 0 1px 3px rgb(39 48 71 / 4%);
   transition: box-shadow 180ms ease, transform 180ms ease;
 }
 
@@ -83,8 +112,7 @@
 }
 
 .gift-card[data-status="sold"] {
-  border-color: rgb(109 89 98 / 16%);
-  background: #fffafb;
+  background: #fafbfc;
 }
 
 .gift-photo-button {
@@ -141,20 +169,23 @@
   text-transform: capitalize;
   display: -webkit-box;
   overflow: hidden;
-  color: #2c282a;
+  color: #273047;
   font-family: var(--fonte-titulos);
-  font-size: clamp(0.9375rem, 4vw, 1.125rem);
-  line-height: 1.18;
+  font-size: clamp(0.9375rem, 2.8vw, 1.0625rem);
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
 .gift-card-price {
-  color: var(--logo-laranja);
+  color: color-mix(in srgb, var(--logo-laranja) 65%, #273047);
   font-family: var(--fonte-titulos);
   font-size: 0.9375rem;
-  font-weight: 700;
-  margin-top: -5px;
+  font-weight: 500;
+  margin-top: 0;
+  line-height: 1.4;
 }
 
 .status-badge {
@@ -162,22 +193,16 @@
   margin: 0;
   padding: 0.25rem 0.5rem;
   border-radius: 999px;
-  background: rgb(124 188 66 / 17%);
-  color: #38691f;
+  background: color-mix(in srgb, var(--logo-verde) 10%, #ffffff);
+  color: color-mix(in srgb, var(--logo-verde) 40%, #273047);
   font-size: 0.6875rem;
-  font-weight: 900;
-  line-height: 1.1;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .status-badge[data-status="sold"] {
-  justify-self: stretch;
-  padding: 0.375rem 0.5rem;
-  background-color: color-mix(in srgb, var(--logo-laranja) 12%, transparent);
-  color: var(--logo-laranja);
-  border: 1px solid color-mix(in srgb, var(--logo-laranja) 25%, transparent);
-  letter-spacing: 0.035em;
-  text-align: center;
-  text-transform: uppercase;
+  background: #f0f2f5;
+  color: #626d7b;
 }
 
 body.gallery-open {
@@ -196,7 +221,7 @@ body.gallery-open {
   margin: 0;
   border: 0;
   background: #fffdfd;
-  color: #3e2c35;
+  color: #273047;
 }
 
 .gallery-dialog::backdrop {
@@ -218,16 +243,16 @@ body.gallery-open {
 .gallery-close {
   grid-area: close;
   justify-self: end;
-  min-height: 1.5rem;
+  min-height: 2.75rem;
   padding: 0.5rem 0.625rem;
   border-radius: 0.6875rem;
-  border: none;
-  background: rgba(255, 0, 0, 0.671);
-  color: white;
-  font-family: var(--fonte-titulos);
-  font-size: 0.775rem;
+  border: 1px solid #e2e6eb;
+  background: #ffffff;
+  color: #626d7b;
+  font-family: var(--fonte-textos);
+  font-size: 0.8125rem;
   font-weight: 700;
-  margin-bottom: 5px;
+  margin-bottom: 0.375rem;
 }
 
 .gallery-media {
@@ -260,32 +285,35 @@ body.gallery-open {
 
 .gallery-position,
 .gallery-message {
-  color: #6d5962;
+  color: #626d7b;
 }
 
 .gallery-position {
-  font-size: 0.8125rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .gallery-details h2 {
-  color: #2c292b;
+  color: #273047;
   font-family: var(--fonte-titulos);
-  font-size: clamp(1.375rem, 6vw, 2rem);
-  line-height: 1.12;
+  font-size: clamp(1.25rem, 4.8vw, 1.625rem);
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
   text-transform: capitalize;
 }
 
 .gallery-price {
-  margin-top: -10px;
-  color: var(--logo-laranja);
+  margin-top: 0;
+  color: color-mix(in srgb, var(--logo-laranja) 65%, #273047);
   font-family: var(--fonte-titulos);
   font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .gallery-message {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .gallery-whatsapp {
@@ -297,20 +325,17 @@ body.gallery-open {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border: 1px solid var(--logo-verde);
+    border: 1px solid color-mix(in srgb, var(--logo-verde) 55%, #273047);
     border-radius: 0.75rem;
-    background: var(--logo-verde);
+    background: color-mix(in srgb, var(--logo-verde) 55%, #273047);
     color: #ffffff;
-    font-family: var(--fonte-titulos);
+    font-family: var(--fonte-textos);
     font-size: 0.9rem;
     font-weight: 600;
-    line-height: 1;
+    line-height: 1.35;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    box-shadow:
-        0 0.25rem 0.75rem rgba(0, 0, 0, 0.10),
-        0 0 0 0 rgba(37, 211, 102, 0);
-    animation: whatsapp-pulse 2.5s ease-out infinite;
+    box-shadow: 0 2px 6px rgb(39 48 71 / 8%);
     transition:
         transform 0.15s ease,
         filter 0.15s ease,
@@ -327,14 +352,15 @@ body.gallery-open {
 
 .gallery-navigation .button {
   width: 100%;
-  min-height: 3.25rem;
+  min-height: 2.75rem;
   padding: 0.75rem;
-  border-color: rgb(36 177 161 / 45%);
+  border-color: #e2e6eb;
   border-radius: 0.6875rem;
   background: #ffffff;
-  color: #176d63;
-  font-family: var(--fonte-titulos);
-  font-size: 0.9375rem;
+  color: #273047;
+  font-family: var(--fonte-textos);
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
 .gallery-navigation .button:disabled {
@@ -356,15 +382,6 @@ body.gallery-open {
 }
 
 @media (min-width: 38rem) {
-  .catalog-heading {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-  }
-
-  .catalog-count {
-    justify-self: end;
-  }
-
   .gift-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -422,86 +439,13 @@ body.gallery-open {
   }
 }
 
-/* Pulse mais evidente e imediato do CTA */
-@keyframes whatsapp-pulse {
-
-    0% {
-        transform: scale(1);
-        box-shadow:
-            0 0.25rem 0.75rem rgba(0, 0, 0, 0.10),
-            0 0 0 0 rgba(37, 211, 102, 0.30);
-    }
-
-    /* Primeiro pulso */
-    12% {
-        transform: scale(1.03);
-        box-shadow:
-            0 0.35rem 1rem rgba(0, 0, 0, 0.12),
-            0 0 0 0.3rem rgba(37, 211, 102, 0.25);
-    }
-
-    25% {
-        transform: scale(1);
-        box-shadow:
-            0 0.25rem 0.75rem rgba(0, 0, 0, 0.10),
-            0 0 0 0.65rem rgba(37, 211, 102, 0);
-    }
-
-    /* Segundo pulso */
-    42% {
-        transform: scale(1.025);
-        box-shadow:
-            0 0.35rem 0.9rem rgba(0, 0, 0, 0.11),
-            0 0 0 0.25rem rgba(37, 211, 102, 0.20);
-    }
-
-    55% {
-        transform: scale(1);
-        box-shadow:
-            0 0.25rem 0.75rem rgba(0, 0, 0, 0.10),
-            0 0 0 0.55rem rgba(37, 211, 102, 0);
-    }
-
-    /* Repouso curto */
-    72%,
-    100% {
-        transform: scale(1);
-        box-shadow:
-            0 0.25rem 0.75rem rgba(0, 0, 0, 0.10),
-            0 0 0 0 rgba(37, 211, 102, 0);
-    }
-}
-
-
-/* Feedback de toque no mobile */
 .gallery-whatsapp:active {
-    animation: none;
-
-    transform: scale(0.98);
-    filter: brightness(0.9);
-
-    box-shadow:
-        0 0.125rem 0.4rem rgba(0, 0, 0, 0.10);
+  transform: translateY(1px);
+  filter: brightness(0.96);
 }
 
-
-/* Hover apenas em dispositivos que realmente possuem hover */
 @media (hover: hover) {
-
-    .gallery-whatsapp:hover {
-        filter: brightness(0.94);
-
-        box-shadow:
-            0 0.35rem 0.9rem rgba(0, 0, 0, 0.12),
-            0 0 0 0.2rem rgba(37, 211, 102, 0.10);
-    }
-}
-
-
-/* Respeita usuários que desativam animações */
-@media (prefers-reduced-motion: reduce) {
-
-    .gallery-whatsapp {
-        animation: none;
-    }
+  .gallery-whatsapp:hover {
+    filter: brightness(0.96);
+  }
 }
