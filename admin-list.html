@@ -125,7 +125,9 @@
           </div>
           <div class="batch-item-content">
             <div class="batch-item-photo">
-              <img alt="" />
+              <button class="batch-item-photo-open" type="button" aria-label="Ver foto ampliada" aria-haspopup="dialog" aria-controls="batch-photo-dialog">
+                <img alt="" />
+              </button>
               <p class="batch-item-file field-help"></p>
               <p class="batch-item-file-details field-help"></p>
             </div>
@@ -222,6 +224,15 @@
           </footer>
         </form>
       </div>
+    </dialog>
+
+    <dialog id="batch-photo-dialog" class="batch-photo-dialog" aria-labelledby="batch-photo-title">
+      <header class="batch-photo-header">
+        <h2 id="batch-photo-title">Foto do brinquedo</h2>
+        <button class="button button-secondary" type="button" data-photo-close autofocus>Fechar</button>
+      </header>
+      <img data-photo-image alt="" />
+      <p data-photo-error role="status" hidden>Não foi possível exibir esta foto. Feche e tente novamente.</p>
     </dialog>
 
     <dialog id="confirmation-dialog" class="confirmation-dialog" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">

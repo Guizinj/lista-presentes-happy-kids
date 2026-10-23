@@ -17,8 +17,18 @@ export function createPublicGallery({ dialog, getPurchaseUrl }) {
   };
   let items = [];
   let currentIndex = 0;
-  let pointerStartX = null;
+  let swipeStart = null;
+  const activePointers = new Set();
   let scrollPosition = 0;
+
+  function resetSwipe() {
+    swipeStart = null;
+    activePointers.clear();
+  }
+
+  function isZoomed() {
+    return (window.visualViewport?.scale ?? 1) > 1.01;
+  }
 
   function lockBackgroundScroll() {
     scrollPosition = window.scrollY;
@@ -92,6 +102,7 @@ export function createPublicGallery({ dialog, getPurchaseUrl }) {
   elements.previous.addEventListener("click", () => goTo(currentIndex - 1));
   elements.next.addEventListener("click", () => goTo(currentIndex + 1));
   dialog.addEventListener("close", unlockBackgroundScroll);
+  dialog.addEventListener("close", resetSwipe);
 
   elements.image.addEventListener("error", () => {
     const item = getCurrentItem();
@@ -120,26 +131,35 @@ export function createPublicGallery({ dialog, getPurchaseUrl }) {
   });
 
   elements.media.addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary) return;
-    pointerStartX = event.clientX;
+    activePointers.add(event.pointerId);
+    if (activePointers.size !== 1 || !event.isPrimary || isZoomed()) {
+      swipeStart = null;
+      return;
+    }
+    swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
   });
 
   elements.media.addEventListener("pointerup", (event) => {
-    if (!event.isPrimary || pointerStartX === null) return;
+    activePointers.delete(event.pointerId);
+    if (!swipeStart || swipeStart.id !== event.pointerId) return;
 
-    const horizontalDistance = event.clientX - pointerStartX;
-    pointerStartX = null;
+    const horizontalDistance = event.clientX - swipeStart.x;
+    const verticalDistance = event.clientY - swipeStart.y;
+    swipeStart = null;
 
-    if (Math.abs(horizontalDistance) < 48) return;
+    if (isZoomed() || Math.abs(horizontalDistance) < 48 ||
+        Math.abs(horizontalDistance) <= Math.abs(verticalDistance)) return;
     goTo(horizontalDistance < 0 ? currentIndex + 1 : currentIndex - 1);
   });
 
-  elements.media.addEventListener("pointercancel", () => {
-    pointerStartX = null;
+  elements.media.addEventListener("pointercancel", (event) => {
+    activePointers.delete(event.pointerId);
+    swipeStart = null;
   });
 
   return {
     open(nextItems, index) {
+      resetSwipe();
       items = nextItems;
       currentIndex = index;
       render();

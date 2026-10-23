@@ -728,6 +728,7 @@ async function removeList() {
 }
 
 const batchEditor = createItemBatchEditor({
+  photoDialog: document.querySelector("#batch-photo-dialog"),
   galleryInput: elements.galleryInput,
   cameraInput: elements.cameraInput,
   container: elements.batchItems,

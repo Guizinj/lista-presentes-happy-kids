@@ -261,7 +261,7 @@ body.gallery-open {
   min-height: 0;
   place-items: center;
   overflow: hidden;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .gallery-media img {

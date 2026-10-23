@@ -1607,6 +1607,60 @@
   gap: 0.75rem;
 }
 
+.admin-page .batch-item-photo-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--admin-canvas);
+  cursor: zoom-in;
+}
+
+.admin-page .batch-item-photo-open:focus-visible {
+  outline: 3px solid var(--admin-ink);
+  outline-offset: 3px;
+}
+
+.admin-page .batch-photo-dialog {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  background: var(--admin-canvas);
+  color: var(--admin-ink);
+}
+
+.admin-page .batch-photo-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.admin-page .batch-photo-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.admin-page .batch-photo-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.admin-page .batch-photo-dialog > img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+}
+
 .admin-page .batch-item-photo img {
   display: block;
   width: 100%;

@@ -1,6 +1,7 @@
 import { prepareImageFile } from "./image-picker.js";
 
 export function createItemBatchEditor({
+  photoDialog,
   galleryInput,
   cameraInput,
   container,
@@ -15,6 +16,44 @@ export function createItemBatchEditor({
   let generation = 0;
   let preparing = false;
   let locked = false;
+  let expandedEntry = null;
+  const expandedImage = photoDialog.querySelector("[data-photo-image]");
+  const photoError = photoDialog.querySelector("[data-photo-error]");
+
+  function clearExpandedPhoto() {
+    expandedEntry = null;
+    expandedImage.removeAttribute("src");
+    expandedImage.alt = "";
+    expandedImage.hidden = true;
+    photoError.hidden = true;
+  }
+
+  function closePhoto() {
+    photoDialog.close();
+    clearExpandedPhoto();
+  }
+
+  photoDialog.querySelector("[data-photo-close]").addEventListener("click", closePhoto);
+  photoDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closePhoto();
+  });
+  photoDialog.addEventListener("close", () => {
+    if (!photoDialog.open) clearExpandedPhoto();
+  });
+  expandedImage.addEventListener("error", () => {
+    expandedImage.hidden = true;
+    photoError.hidden = false;
+  });
+
+  function openPhoto(entry) {
+    expandedEntry = entry;
+    photoError.hidden = true;
+    expandedImage.hidden = false;
+    expandedImage.alt = entry.title.value.trim() || entry.image.alt;
+    expandedImage.src = entry.previewUrl;
+    photoDialog.showModal();
+  }
 
   function update() {
     const count = entries.length;
@@ -37,6 +76,10 @@ export function createItemBatchEditor({
   }
 
   function discard(entry) {
+    if (expandedEntry === entry) {
+      if (photoDialog.open) photoDialog.close();
+      clearExpandedPhoto();
+    }
     URL.revokeObjectURL(entry.previewUrl);
     entry.image.removeAttribute("src");
     entry.title.value = "";
@@ -89,6 +132,9 @@ export function createItemBatchEditor({
     }
     entry.remove.addEventListener("click", () => {
       if (!locked) remove(id, true);
+    });
+    element.querySelector(".batch-item-photo-open").addEventListener("click", () => {
+      openPhoto(entry);
     });
     entries.push(entry);
     container.append(element);

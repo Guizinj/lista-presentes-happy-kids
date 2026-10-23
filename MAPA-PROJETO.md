@@ -108,7 +108,6 @@ Há fallback para falhas de imagem no catálogo, na galeria e na administração
 | `favicon.svg` | Favicon quadrado com o PNG original incorporado, centralizado e sem distorção, compartilhado pelas quatro páginas |
 | `logoteste.png` | Logo Happy Kids Brinquedos exibida no topo do catálogo público, incluída no pacote de publicação |
 | `publicacao.zip` | Pacote de hospedagem com os quatro HTMLs, cinco CSS, 17 módulos JS, favicon e logo, sem documentação ou SQL |
-| `.rollback/batch-add-2026-10-20/` | Estado anterior ao cadastro em conjunto, manifesto SHA-256 e script de restauração; fora do pacote de publicação |
 | `.gitattributes` | Normalização automática de arquivos de texto |
 
 Na limpeza de 20/10/2026, foram removidos os rollbacks, as imagens locais sem
@@ -121,7 +120,12 @@ As fotos dos brinquedos são carregadas do Supabase Storage. O pacote deve ser
 gerado novamente após futuras alterações no site; publique seu conteúdo com
 `index.html`, `favicon.svg` e `logoteste.png` na raiz e mantenha as pastas `css/` e `js/`.
 
-A limpeza preservou o conteúdo dos 23 arquivos usados pelo site, conferido por
+Em 23/10/2026, a pasta `.rollback/` foi removida do projeto e o pacote de
+publicação foi regenerado com os 28 arquivos atuais do site. O backup antigo
+continua recuperável pelo histórico do Git. Git, documentação e SQL foram
+mantidos para manutenção, fora do pacote de deploy.
+
+A limpeza de 20/10/2026 preservou o conteúdo dos 23 arquivos então usados pelo site, conferido por
 SHA-256 antes e depois e também em cada entrada do ZIP. As referências locais,
 os links da documentação e a sintaxe dos 14 módulos JavaScript foram validados.
 Nenhuma alteração foi feita no banco, nas políticas ou no Storage nessa limpeza.
@@ -443,9 +447,6 @@ altera banco ou disponibilidade.
   compensação de uploads, aviso de arquivo órfão e nova tentativa sem duplicar
   confirmados. Busca ativa, bloqueios, retorno de foco e liberação das URLs
   temporárias também foram conferidos. As gravações foram simuladas.
-- O rollback anterior a esse cadastro guarda 32 arquivos. A restauração integral,
-  remoção do novo módulo e rejeição de cópia adulterada foram verificadas numa
-  pasta temporária, sem restaurar o projeto em uso nem alterar o Supabase.
 - Requisitos ainda não atendidos: botão “Ver foto ampliada”, WhatsApp no
   cartão, URL da lista na mensagem, ação rotulada “Trocar foto” e fallback
   do original no cadastro de brinquedos se a otimização falhar.

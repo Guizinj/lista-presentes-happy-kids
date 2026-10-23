@@ -52,9 +52,10 @@ Esta versão precisa dos campos de capa da migração
 informou execução bem-sucedida no Supabase em 22/10/2026; ainda falta validar
 upload e gravação de capas com uma sessão real de vendedora.
 Git, documentação e SQL foram mantidos na pasta de trabalho para manutenção,
-mas ficam fora do pacote. Os rollbacks antigos e arquivos locais sem uso foram
-removidos conforme solicitado. O rollback anterior ao cadastro em conjunto foi
-guardado novamente a pedido da responsável e também fica fora do pacote.
+mas ficam fora do pacote. Em 23/10/2026, a pasta `.rollback/` foi removida do
+projeto; o backup antigo continua recuperável pelo histórico do Git.
+O pacote foi regenerado com os arquivos atuais, incluindo a ampliação das
+prévias no cadastro e a liberação do zoom nativo na galeria pública.
 Após futuras alterações no site, gere novamente o pacote
 antes de publicar, usando os quatro HTMLs, `favicon.svg`, `logoteste.png` e as pastas `css/` e `js/`
 atualizados.
@@ -330,15 +331,6 @@ O filtro de data foi conferido no Chrome em cinco tamanhos de tela, incluindo
 abertura do calendário nativo, busca combinada, troca de ano, cancelamento,
 limpeza e fallback do campo. O filtro usa os dados já carregados, sem novas
 consultas ao Supabase.
-
-## Rollback do cadastro em conjunto
-
-O [rollback anterior à seleção de várias fotos](.rollback/batch-add-2026-10-20/README.md)
-guarda o estado local aprovado, incluindo o pacote de publicação anterior.
-O guia contém o comando de restauração e o manifesto de hashes. O rollback não
-desfaz brinquedos ou fotos já salvos no Supabase e fica fora de `publicacao.zip`.
-A restauração dos 32 arquivos foi testada em uma cópia temporária, incluindo a
-remoção do novo módulo e a rejeição de backup adulterado antes de qualquer cópia.
 
 ## Identidade visual prioritária
 
