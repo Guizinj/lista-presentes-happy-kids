@@ -1,6 +1,6 @@
 # Mapa do projeto — Lista de Presentes Happy Kids
 
-Referência do código local atualizada em **22/10/2026**, para continuidade do
+Referência do código local atualizada em **27/10/2026**, para continuidade do
 trabalho. Este documento descreve a implementação; o [AGENTS.md](AGENTS.md)
 estabelece as regras e os requisitos. Diferenças registradas aqui não autorizam
 alterações no produto. Atualize este mapa quando os fluxos ou arquivos mudarem.
@@ -348,7 +348,8 @@ preservam o cache, inclusive o status já confirmado.
 
 Os diálogos de detalhes e edição usam `admin-dialog.js` para foco, rolagem e
 fechamento. A sequência de remoção de registro/foto foi preservada, incluindo
-aviso sobre arquivo órfão. O fluxo de cadastro em lote abaixo permanece sequencial.
+aviso sobre arquivo órfão. O fluxo de cadastro em lote abaixo usa até três envios
+simultâneos, com fila local e sem alteração dos serviços ou do schema.
 
 1. A vendedora escolhe arquivos pela câmera ou galeria. Para cada foto, o cliente verifica
    MIME começando por `image/`, tamanho de origem até 15 MiB e decodificação
@@ -362,13 +363,23 @@ aviso sobre arquivo órfão. O fluxo de cadastro em lote abaixo permanece sequen
    Arquivos inválidos são informados sem descartar as fotos válidas do conjunto.
 4. Antes do primeiro upload, os nomes e preços de todos os cartões são validados.
    `admin-list.js` reaproveita os serviços existentes, enviando foto e gravando
-   cada brinquedo em sequência, com contador “N de total”. O caminho continua
+   até três brinquedos ao mesmo tempo. Cada um envia sua foto antes de gravar
+   seus dados, e cada vaga livre inicia o próximo pendente. O contador “N de
+   total brinquedos salvos” considera confirmações, independentemente da ordem
+   de conclusão; falhas aparecem separadamente. O caminho continua
    `gift-lists/ID-DA-LISTA/UUID-DO-ARQUIVO.ext`, gravando URL e caminho no item.
 5. Se uma gravação falhar, tenta apagar seu upload e avisa caso a limpeza falhe.
    O processamento continua para os próximos brinquedos. Confirmados são removidos
    do editor e entram no cache; os que falharam mantêm foto/campos e erro próprio.
    A nova tentativa processa somente os pendentes. Após qualquer confirmação,
    recarrega a lista preservando a busca. O diálogo fecha ao salvar todo o conjunto.
+   A fila de três foi validada em 27/10/2026 com uploads, gravações e limpezas
+   controlados no Chrome: limite de três durante todo o ciclo, conclusão fora de
+   ordem, reposição imediata da vaga, progresso confirmado, falhas parciais/totais,
+   nova tentativa sem duplicar itens, campos preservados e liberação de URLs.
+   O cadastro também passou pela conferência de regressão em cinco tamanhos de
+   tela. Foram usados serviços simulados, sem gravações no Supabase real;
+   o ganho de tempo na conexão da loja ainda precisa ser medido no uso real.
 6. Alterar status aguarda resposta do banco e recarrega os itens. Remover item
    ou lista exige confirmação em dialog, com foco inicial em cancelar.
 7. Excluir item remove primeiro o registro, depois a foto. Excluir lista busca

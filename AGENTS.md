@@ -14,7 +14,7 @@ famílias e crianças, sem perder eficiência para a vendedora.
 
 ## Estado implementado do produto
 
-Levantamento do código local atualizado em 22/10/2026. Esta seção descreve a implementação;
+Levantamento do código local atualizado em 27/10/2026. Esta seção descreve a implementação;
 as demais seções estabelecem requisitos e regras de trabalho, inclusive pontos
 ainda pendentes. Consulte MAPA-PROJETO.md para arquivos, fluxos e limitações.
 
@@ -40,7 +40,9 @@ ainda pendentes. Consulte MAPA-PROJETO.md para arquivos, fluxos e limitações.
   a adequação visual aos requisitos abaixo ainda precisa de revisão em tela.
 - O cadastro aceita várias fotos da galeria, cada uma como um brinquedo com
   nome e preço próprios; a câmera acrescenta uma foto por vez. Os itens só são
-  enviados ao salvar. Confirmados saem do editor e os que falham permanecem
+  enviados ao salvar, com até três brinquedos em processamento simultâneo;
+  uma vaga livre inicia o próximo pendente. O progresso conta somente os salvos.
+  Confirmados saem do editor e os que falham permanecem
   preenchidos para tentar novamente. Cancelar descarta o conjunto local e suas
   URLs temporárias; não há rascunhos persistentes nem alteração de schema/RLS.
   Imagens grandes são otimizadas para JPEG com lado maior até 1.600 px e qualidade

@@ -782,11 +782,17 @@ elements.form.addEventListener("submit", async (event) => {
   elements.form.setAttribute("aria-busy", "true");
   elements.submit.disabled = true;
 
-  try {
-    for (const [index, item] of items.entries()) {
-      const progress = `${index + 1} de ${items.length}`;
-      elements.submit.textContent = `Salvando ${progress}…`;
-      setItemDialogFeedback(`Salvando brinquedo ${progress}. Aguarde a conclusão do envio.`);
+  function updateSaveProgress() {
+    elements.submit.textContent = `Salvando… ${savedCount}/${items.length}`;
+    const failures = failedCount > 0
+      ? ` ${failedCount} ${failedCount === 1 ? "brinquedo precisa" : "brinquedos precisam"} de nova tentativa.` : "";
+    setItemDialogFeedback(`${savedCount} de ${items.length} brinquedos salvos.${failures} Aguarde a conclusão do envio.`);
+  }
+
+  let nextItemIndex = 0;
+  async function saveNextItems() {
+    while (nextItemIndex < items.length) {
+      const item = items[nextItemIndex++];
       batchEditor.setItemMessage(item.id, "Enviando foto…");
       let uploadedImage = null;
       let savedItem;
@@ -811,6 +817,7 @@ elements.form.addEventListener("submit", async (event) => {
           }
         }
         batchEditor.setItemMessage(item.id, message, "error");
+        updateSaveProgress();
         continue;
       }
 
@@ -820,7 +827,15 @@ elements.form.addEventListener("submit", async (event) => {
       itemsLoadVersion += 1;
       savedCount += 1;
       hiddenBySearch ||= !normalizeSearch(savedItem.title).includes(normalizeSearch(elements.search.value));
+      updateSaveProgress();
     }
+  }
+
+  try {
+    for (const item of items) batchEditor.setItemMessage(item.id, "Aguardando envio…");
+    updateSaveProgress();
+    const simultaneousItems = Math.min(3, items.length);
+    await Promise.all(Array.from({ length: simultaneousItems }, () => saveNextItems()));
 
     if (savedCount > 0) {
       renderItems(currentItems);

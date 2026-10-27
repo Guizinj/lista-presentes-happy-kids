@@ -259,11 +259,17 @@ não bloqueiem o toque.
 - Nada é enviado antes de “Salvar brinquedos”. Nome e preço são obrigatórios,
   como no formulário anterior. Fechar ou recarregar antes de salvar descarta os
   itens pendentes; não há rascunhos no banco. Cancelar limpa as prévias e campos.
-- O envio ocorre um brinquedo por vez, com contador “N de total”. Durante ele,
+- O envio processa até três brinquedos ao mesmo tempo. Cada vaga inicia o próximo
+  pendente assim que termina, e o contador mostra “N de total brinquedos salvos”,
+  considerando somente gravações confirmadas. Falhas são informadas separadamente. Durante ele,
   os campos e seletores do conjunto ficam bloqueados e o diálogo não fecha.
   Cada brinquedo confirmado sai do cadastro. Se algum falhar, os demais continuam
   e apenas os que falharam permanecem preenchidos para uma nova tentativa,
   sem reenviar os confirmados. Os confirmados já passam a fazer parte da lista.
+  A fila de três foi conferida no Chrome com serviços simulados, incluindo
+  conclusões fora de ordem, falhas parciais/totais, limpeza de uploads e nova
+  tentativa sem duplicação. O ganho de tempo depende da conexão e ainda precisa
+  ser medido na loja; não foram feitas gravações no Supabase real nesses testes.
 - O cliente aceita arquivos de origem até 15 MiB e tenta decodificá-los como
   imagem. Otimiza imagens com lado maior acima de 1.600 px, tamanho acima de
   5 MiB ou MIME fora de JPEG/PNG/WebP, convertendo para JPEG com qualidade 0,82.
