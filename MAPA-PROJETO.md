@@ -81,7 +81,7 @@ RPC pública ordena itens do mais antigo para o mais recente.
 | `image-picker.js` | Validação, decodificação, assinatura de arquivos e otimização compartilhadas |
 | `item-image-editor.js` | Prévia da foto atual ou substituta, câmera/galeria, desfazer troca, estados e liberação das URLs na edição de um brinquedo |
 | `list-cover-picker.js` | Seleção de capa por câmera/galeria, assinatura do arquivo, prévia, remoção, estados e liberação de URLs temporárias |
-| `item-batch-editor.js` | Seleção múltipla/câmera, prévias, campos por brinquedo, remoção, estado temporário e validação do conjunto |
+| `item-batch-editor.js` | Seleção múltipla/câmera, prévias, campos por brinquedo, exportação/restauração do rascunho, remoção e validação do conjunto |
 | `item-card.js` | Formatação de preço e cartão público com imagem, fallback, título e status |
 | `public-gallery.js` | Modal, navegação, gesto, fallback de imagem e CTA de WhatsApp |
 
@@ -107,7 +107,8 @@ Há fallback para falhas de imagem no catálogo, na galeria e na administração
 | `supabase/003_add_list_cover.sql` | Adição dos campos opcionais `cover_image_url` e `cover_image_path` nas listas, sem mudar permissões |
 | `favicon.svg` | Favicon quadrado com o PNG original incorporado, centralizado e sem distorção, compartilhado pelas quatro páginas |
 | `logoteste.png` | Logo Happy Kids Brinquedos exibida no topo do catálogo público, incluída no pacote de publicação |
-| `publicacao.zip` | Pacote de hospedagem com os quatro HTMLs, cinco CSS, 17 módulos JS, favicon e logo, sem documentação ou SQL |
+| `publicacao.zip` | Pacote de hospedagem com os quatro HTMLs, cinco CSS, 18 módulos JS, favicon e logo, sem documentação ou SQL |
+| `js/storage/item-draft-store.js` | IndexedDB local: metadados e fotos por conta/lista, transações, fila de gravações e leitura validada |
 | `.gitattributes` | Normalização automática de arquivos de texto |
 
 Na limpeza de 20/10/2026, foram removidos os rollbacks, as imagens locais sem
@@ -311,8 +312,40 @@ da tela, com conteúdo rolável e rodapé fixo. A galeria permite selecionar vá
 fotos; a câmera acrescenta uma por vez. Cada foto ocupa um cartão com nome e
 preço obrigatórios, miniatura, arquivo e remoção. Há uma coluna no celular e
 duas a partir de 48rem. Acrescentar fotos preserva os dados dos cartões existentes.
-Cancelar limpa o conjunto e invalida preparações assíncronas ainda em andamento;
-não há rascunhos persistentes. Durante a gravação, fechar fica bloqueado.
+Fechar invalida preparações ainda em andamento e libera as URLs temporárias,
+preservando as fotos já preparadas e os campos no rascunho local. Durante a
+gravação, fechar fica bloqueado. Esc na prévia ampliada fecha somente a foto.
+
+O banco local `happy-kids-item-drafts` (versão 1) usa as stores `entries` e
+`images`, com chave composta por ID da conta, lista e UUID do brinquedo.
+Cada foto otimizada é guardada uma vez; campos e estado do envio são atualizados
+por uma fila de transações. A interface só anuncia rascunho salvo após commit.
+Falhas mantêm os campos e oferecem nova tentativa; não se apaga um rascunho
+existente quando a leitura falha. Não há expiração nem limpeza no logout.
+Ao voltar à mesma conta/lista no mesmo navegador/origem, a restauração é direta.
+Descartar exige confirmação e remove metadados/fotos apenas desse rascunho.
+Limpar os dados do site pode apagar tudo; não há sincronização entre aparelhos
+nem suporte a edição simultânea do mesmo rascunho em múltiplas abas.
+
+`createGiftItem()` recebe `id` opcional, sem mudança no schema. O cadastro usa
+o UUID persistido antes do envio; restauração e nova tentativa consultam os
+itens já confirmados, removendo seus rascunhos. Uma resposta perdida após o
+commit não causa outro item. Em resposta incerta, guarda a foto enviada para
+conferir/reutilizar; só tenta limpeza compensatória de falha definitiva após
+consulta bem-sucedida sem o item. Conflitos de chave também são reconciliados.
+Esse controle não torna banco e Storage uma transação única: upload interrompido
+antes de retornar seu caminho ainda pode deixar uma foto órfã.
+
+O rascunho foi conferido no Chrome com IndexedDB real e serviços Supabase
+simulados: reinício do navegador com o mesmo perfil, fechamento/Esc/atualização,
+campos incompletos, gravações rápidas em ordem, foto armazenada uma única vez,
+separação de contas/listas e saída/retorno à conta. Também foram testados descarte
+confirmado, remoção de foto, exclusão da lista, falhas de leitura e quota (sem
+sobrescrita vazia nem confirmação falsa), liberação das URLs, interrupção com
+três envios, falhas parciais/totais, resposta perdida após commit e conflito de
+UUID, sem duplicar itens nem apagar sua foto confirmada. O visual foi conferido
+em 320, 390, 768 e 1440px. Não houve escritas no Supabase real; ainda falta
+validar esse fluxo na conta da loja e em navegadores de aparelhos reais.
 
 Os presentes administrativos ficam em uma grade de duas colunas, três a partir
 de 38rem e quatro a partir de 64rem. Cada cartão mostra foto, status, nome em até
@@ -368,7 +401,8 @@ simultâneos, com fila local e sem alteração dos serviços ou do schema.
    total brinquedos salvos” considera confirmações, independentemente da ordem
    de conclusão; falhas aparecem separadamente. O caminho continua
    `gift-lists/ID-DA-LISTA/UUID-DO-ARQUIVO.ext`, gravando URL e caminho no item.
-5. Se uma gravação falhar, tenta apagar seu upload e avisa caso a limpeza falhe.
+5. Se uma gravação falhar definitivamente, confere sua ausência antes de tentar
+   apagar o upload, avisando caso a limpeza falhe. Respostas incertas mantêm a foto.
    O processamento continua para os próximos brinquedos. Confirmados são removidos
    do editor e entram no cache; os que falharam mantêm foto/campos e erro próprio.
    A nova tentativa processa somente os pendentes. Após qualquer confirmação,

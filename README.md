@@ -36,8 +36,8 @@ próprias.
 
 ## Publicação
 
-O arquivo `publicacao.zip` reúne somente os 28 arquivos usados pelo site:
-quatro HTMLs, cinco folhas CSS, 17 módulos JavaScript, `logoteste.png` e `favicon.svg`, usado
+O arquivo `publicacao.zip` reúne somente os 29 arquivos usados pelo site:
+quatro HTMLs, cinco folhas CSS, 18 módulos JavaScript, `logoteste.png` e `favicon.svg`, usado
 como favicon nas quatro páginas. Ele incorpora a imagem original `nuvem.png`
 em uma área quadrada transparente, centralizada e sem alterar a proporção.
 Um recorte no SVG oculta o fragmento de letra solto na lateral da imagem.
@@ -257,8 +257,24 @@ não bloqueiem o toque.
   próprios de nome e preço. É possível acrescentar mais fotos ou remover escolhas
   antes de salvar. Os campos já preenchidos são preservados ao acrescentar fotos.
 - Nada é enviado antes de “Salvar brinquedos”. Nome e preço são obrigatórios,
-  como no formulário anterior. Fechar ou recarregar antes de salvar descarta os
-  itens pendentes; não há rascunhos no banco. Cancelar limpa as prévias e campos.
+  como no formulário anterior. Fotos e campos, inclusive incompletos, formam um
+  rascunho automático em IndexedDB, separado por conta e lista. Fechar o diálogo,
+  atualizar, fechar o navegador ou sair da conta preserva esse rascunho naquele
+  navegador, aparelho e endereço do site. Ao abrir “Adicionar”, ele volta direto.
+  Não há rascunhos no banco nem sincronização entre aparelhos.
+- “Fechar” guarda o rascunho e libera as prévias temporárias. “Descartar rascunho”
+  exige confirmação e apaga somente os pendentes daquela conta/lista no aparelho;
+  brinquedos publicados são preservados. Remover uma foto apaga seu registro e
+  arquivo local. Esc na foto ampliada fecha somente a foto.
+- O aviso “Rascunho salvo neste aparelho” depende da confirmação da transação
+  local. Em falta de espaço/falha, o preenchimento permanece aberto e aparece
+  “Tentar guardar rascunho”; o cadastro ainda pode ser enviado ao servidor.
+  Se nem a leitura local funcionar, abrir o cadastro informa o erro e permite
+  tentar novamente, sem substituir os dados guardados por um rascunho vazio.
+- Cada brinquedo recebe um UUID persistente, reutilizado como ID na criação.
+  Restaurar ou reenviar confere os IDs já gravados. Quando a resposta do envio
+  for incerta, a foto é preservada até conferir a gravação; uma tentativa posterior
+  pode reutilizá-la. Uma foto referenciada por item confirmado não é removida.
 - O envio processa até três brinquedos ao mesmo tempo. Cada vaga inicia o próximo
   pendente assim que termina, e o contador mostra “N de total brinquedos salvos”,
   considerando somente gravações confirmadas. Falhas são informadas separadamente. Durante ele,
@@ -275,8 +291,9 @@ não bloqueiem o toque.
   5 MiB ou MIME fora de JPEG/PNG/WebP, convertendo para JPEG com qualidade 0,82.
   A saída otimizada deve ter até 10 MiB, limite também previsto no bucket.
 - O envio grava primeiro a foto e depois o brinquedo com `image_url` e
-  `image_path`. Se a gravação falhar, tenta remover o upload. Após sucesso,
-  formulário e prévia são limpos. Exclusões removem registros e depois tentam
+  `image_path`. Se a gravação falhar de forma definitiva e a consulta confirmar
+  a ausência do item, tenta remover o upload. Cada sucesso limpa somente seu
+  rascunho e prévia. Exclusões removem registros e depois tentam
   limpar as fotos; falhas de remoção no Storage são informadas na interface.
 - `STORE_WHATSAPP_NUMBER`, em `js/config.js`, já contém um número. Confirme o
   destino comercial antes de divulgar o catálogo. O código aceita de 8 a
@@ -287,6 +304,15 @@ não bloqueiem o toque.
   administração após confirmar com o cliente.
 - Brinquedos vendidos continuam visíveis, com selo “Comprado” tanto no cartão
   público quanto na galeria.
+
+O armazenamento local não tem expiração automática. Limpar os dados do site,
+perder o perfil do navegador ou usar navegação privada pode apagar os rascunhos.
+Use uma aba por lista durante o preenchimento; edição simultânea do mesmo
+rascunho em várias abas não é suportada. IndexedDB não substitui um backup.
+O rascunho foi testado no Chrome com armazenamento local real e Supabase
+simulado, incluindo reinício do navegador, contas/listas distintas, falhas de
+quota/leitura, descarte, envios interrompidos e confirmação sem duplicar itens.
+O teste com a conta da loja e em aparelhos reais continua pendente.
 
 ## Limitações conhecidas
 

@@ -14,6 +14,7 @@ import { removeToyImage, uploadToyImage } from "../services/storage-service.js";
 import { createItemBatchEditor } from "../ui/item-batch-editor.js";
 import { createAdminDialog } from "../ui/admin-dialog.js";
 import { createItemImageEditor } from "../ui/item-image-editor.js";
+import { createItemDraftStore } from "../storage/item-draft-store.js";
 
 const listId = new URLSearchParams(window.location.search).get("id");
 let currentList = null;
@@ -24,6 +25,12 @@ let hasLoadedItems = false;
 let itemsLoadVersion = 0;
 let editingItemId = null;
 let activeItemOptions = null;
+let currentUserId = null;
+let draftStore = null;
+let draftSnapshot = null;
+let isOpeningDraft = false;
+let isDiscardingDraft = false;
+let isClosingDraft = false;
 
 const elements = {
   listName: document.querySelector("#list-name"),
@@ -46,6 +53,10 @@ const elements = {
   batchTemplate: document.querySelector("#batch-item-template"),
   batchSummary: document.querySelector("#batch-items-summary"),
   batchEmpty: document.querySelector("#batch-items-empty"),
+  draftStatus: document.querySelector("#batch-draft-status"),
+  discardDraft: document.querySelector("#discard-item-draft"),
+  retryDraft: document.querySelector("#retry-item-draft"),
+  photoDialog: document.querySelector("#batch-photo-dialog"),
   itemDialog: document.querySelector("#new-item-dialog"),
   openItemDialog: document.querySelector("#open-new-item"),
   itemDialogFeedback: document.querySelector("#new-item-dialog-feedback"),
@@ -703,13 +714,19 @@ async function removeList() {
       imagePaths.map((path) => removeToyImage(path)),
     );
     const failedRemovals = removals.filter((result) => result.status === "rejected");
+    let draftRemovalFailed = false;
+    try {
+      await draftStore.save([]);
+      await draftStore.flush();
+      draftSnapshot = [];
+    } catch { draftRemovalFailed = true; }
 
-    if (failedRemovals.length > 0) {
+    if (failedRemovals.length > 0 || draftRemovalFailed) {
       const photoLabel = failedRemovals.length === 1 ? "foto" : "fotos";
       elements.management.hidden = true;
       elements.listDate.textContent = "A lista e seus brinquedos foram excluídos.";
       setFeedback(
-        `A lista foi excluída, mas ${failedRemovals.length} ${photoLabel} não puderam ser apagadas do Storage. Pode haver arquivos órfãos; volte para as listas.`,
+        `A lista foi excluída.${failedRemovals.length ? ` ${failedRemovals.length} ${photoLabel} não puderam ser apagadas do Storage; pode haver arquivos órfãos.` : ""}${draftRemovalFailed ? " O rascunho local não pôde ser apagado deste aparelho." : ""} Volte para as listas.`,
         "error",
       );
       return;
@@ -727,8 +744,39 @@ async function removeList() {
   }
 }
 
+function showDraftState() {
+  const state = draftStore?.getState();
+  const hasDraft = Boolean(draftSnapshot?.length);
+  elements.discardDraft.hidden = !hasDraft;
+  elements.discardDraft.disabled = isSavingItem || isOpeningDraft || isDiscardingDraft;
+  elements.retryDraft.hidden = state?.phase !== "error";
+  elements.retryDraft.disabled = isSavingItem || isOpeningDraft || isDiscardingDraft;
+  elements.draftStatus.dataset.variant = state?.phase === "error" ? "error" : "neutral";
+  elements.draftStatus.textContent = state?.phase === "error"
+    ? "Não foi possível guardar o rascunho neste aparelho. Mantenha esta tela aberta e tente novamente ou salve os brinquedos."
+    : state?.phase === "pending" ? "Guardando rascunho…"
+      : hasDraft && state?.phase === "saved" ? "Rascunho salvo neste aparelho."
+        : hasDraft ? "Rascunho recuperado neste aparelho." : "";
+}
+
+function saveDraftSnapshot(entries) {
+  draftSnapshot = entries;
+  draftStore?.save(entries);
+  showDraftState();
+}
+
+async function confirmDraftAccount() {
+  const session = await getCurrentSession();
+  if (!session || session.user.id !== currentUserId) {
+    batchEditor.clear();
+    window.location.replace("./admin.html");
+    return false;
+  }
+  return true;
+}
+
 const batchEditor = createItemBatchEditor({
-  photoDialog: document.querySelector("#batch-photo-dialog"),
+  photoDialog: elements.photoDialog,
   galleryInput: elements.galleryInput,
   cameraInput: elements.cameraInput,
   container: elements.batchItems,
@@ -736,18 +784,50 @@ const batchEditor = createItemBatchEditor({
   summary: elements.batchSummary,
   emptyState: elements.batchEmpty,
   onFeedback: setItemDialogFeedback,
+  onDraftChange: saveDraftSnapshot,
   onChange: ({ count, preparing }) => {
-    if (isSavingItem) return;
+    if (isSavingItem || isOpeningDraft || isDiscardingDraft || isClosingDraft) {
+      elements.submit.disabled = true;
+      return;
+    }
     elements.submit.disabled = preparing || count === 0;
     elements.submit.textContent = count === 1 ? "Salvar brinquedo" : "Salvar brinquedos";
   },
 });
 
+async function finishClosingDraft() {
+  if (isClosingDraft) return;
+  isClosingDraft = true;
+  batchEditor.stopPreparation();
+  batchEditor.setLocked(true);
+  try {
+    await draftStore.flush();
+    itemDialog.close("closed");
+  } catch {
+    showDraftState();
+    setItemDialogFeedback("O rascunho ainda não foi guardado. Tente guardar novamente ou salve os brinquedos antes de sair.", "error");
+  } finally {
+    isClosingDraft = false;
+    batchEditor.setLocked(false);
+  }
+}
+
+function canCloseItemDialog() {
+  return !isSavingItem && !isOpeningDraft && !isDiscardingDraft && !isClosingDraft && !confirmationResolver &&
+    !elements.photoDialog.open && !["pending", "error"].includes(draftStore?.getState().phase);
+}
+
+function onItemCloseBlocked() {
+  if (elements.photoDialog.open || confirmationResolver || isOpeningDraft || isDiscardingDraft) return;
+  if (isSavingItem) setItemDialogFeedback("Aguarde a conclusão do envio para fechar.");
+  else finishClosingDraft();
+}
+
 const itemDialog = createAdminDialog({
   dialog: elements.itemDialog,
   initialFocus: elements.itemDialog.querySelector(".admin-dialog-close"),
-  canClose: () => !isSavingItem,
-  onCloseBlocked: () => setItemDialogFeedback("Aguarde a conclusão do envio para fechar."),
+  canClose: canCloseItemDialog,
+  onCloseBlocked: onItemCloseBlocked,
   onClose: () => {
     elements.form.reset();
     batchEditor.clear();
@@ -755,18 +835,104 @@ const itemDialog = createAdminDialog({
   },
 });
 
-elements.openItemDialog.addEventListener("click", () => {
-  if (isSavingItem) return;
+document.addEventListener("keydown", (event) => {
+  // Controles desabilitados podem tirar o foco do diálogo durante o envio.
+  if (event.key !== "Escape" || !elements.itemDialog.open || elements.photoDialog.open ||
+      elements.confirmationDialog.open || canCloseItemDialog()) return;
+  event.preventDefault();
+  event.stopPropagation();
+  onItemCloseBlocked();
+}, true);
+
+elements.openItemDialog.addEventListener("click", async () => {
+  if (isSavingItem || isOpeningDraft || !draftStore) return;
+  isOpeningDraft = true;
+  elements.openItemDialog.disabled = true;
   closeListOptions();
-  elements.form.reset();
-  batchEditor.clear();
   setItemDialogFeedback("");
-  itemDialog.open(elements.openItemDialog);
+  try {
+    if (!await confirmDraftAccount()) return;
+    let invalidCount = 0;
+    if (draftSnapshot === null) {
+      const recovered = await draftStore.load();
+      draftSnapshot = recovered.entries;
+      invalidCount = recovered.invalidCount;
+    }
+    batchEditor.restore(draftSnapshot);
+    itemDialog.open(elements.openItemDialog);
+    if (invalidCount) setItemDialogFeedback("Parte do rascunho estava danificada e não pôde ser recuperada. As fotos válidas foram mantidas.", "error");
+    if (draftSnapshot.length) {
+      try {
+        const confirmed = await getGiftItems(currentList.id);
+        const confirmedById = new Map(confirmed.map((item) => [item.id, item]));
+        for (const item of [...draftSnapshot]) {
+          const savedItem = confirmedById.get(item.id);
+          if (!savedItem) continue;
+          if (item.attempt?.image && item.attempt.image.path !== savedItem.image_path) {
+            try { await removeToyImage(item.attempt.image.path); }
+            catch { setItemDialogFeedback("Um brinquedo já estava salvo, mas uma foto de outra tentativa não pôde ser apagada do armazenamento.", "error"); }
+          }
+          batchEditor.markSaved(item.id);
+        }
+        currentItems = confirmed;
+        itemsLoadVersion += 1;
+        renderItems(currentItems);
+      } catch {
+        setItemDialogFeedback("Rascunho recuperado. Não foi possível conferir os envios anteriores; vamos verificar antes de salvar.", "error");
+      }
+    }
+    showDraftState();
+  } catch {
+    setFeedback("Não foi possível recuperar o rascunho do aparelho. Tente abrir novamente; os dados guardados não foram apagados.", "error", 0);
+  } finally {
+    isOpeningDraft = false;
+    elements.openItemDialog.disabled = false;
+    batchEditor.setLocked(false);
+    showDraftState();
+  }
+});
+
+elements.retryDraft.addEventListener("click", () => {
+  if (!isSavingItem && !isDiscardingDraft) saveDraftSnapshot(batchEditor.exportDraft());
+});
+
+elements.discardDraft.addEventListener("click", async () => {
+  if (isSavingItem || isDiscardingDraft || confirmationResolver) return;
+  isDiscardingDraft = true;
+  batchEditor.setLocked(true);
+  showDraftState();
+  try {
+    const confirmed = await requestConfirmation({
+      title: "Descartar rascunho?",
+      message: "Apagar as fotos, nomes e preços ainda não salvos desta lista neste aparelho? Os brinquedos já salvos continuam na lista.",
+      confirmLabel: "Descartar rascunho",
+    });
+    if (!confirmed) return;
+    batchEditor.stopPreparation();
+    await draftStore.save([]);
+    await draftStore.flush();
+    draftSnapshot = [];
+    batchEditor.clear();
+    setItemDialogFeedback("Rascunho descartado.");
+  } catch {
+    setItemDialogFeedback("Não foi possível apagar o rascunho do aparelho. Seu preenchimento continua nesta tela.", "error");
+  } finally {
+    isDiscardingDraft = false;
+    batchEditor.setLocked(false);
+    showDraftState();
+  }
+});
+
+window.addEventListener("beforeunload", (event) => {
+  if (isSavingItem || (draftSnapshot?.length && ["pending", "error"].includes(draftStore?.getState().phase))) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
 });
 
 elements.form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (isSavingItem || batchEditor.isPreparing() || !currentList) return;
+  if (isSavingItem || isOpeningDraft || isDiscardingDraft || isClosingDraft || batchEditor.isPreparing() || !currentList) return;
   if (!batchEditor.validate()) return;
   const items = batchEditor.getItems();
   if (items.length === 0) {
@@ -774,11 +940,15 @@ elements.form.addEventListener("submit", async (event) => {
     return;
   }
 
+  saveDraftSnapshot(batchEditor.exportDraft());
   let savedCount = 0;
   let failedCount = 0;
+  let cleanupWarnings = 0;
   let hiddenBySearch = false;
+  let confirmedById = new Map();
   isSavingItem = true;
   batchEditor.setLocked(true);
+  showDraftState();
   elements.form.setAttribute("aria-busy", "true");
   elements.submit.disabled = true;
 
@@ -789,17 +959,46 @@ elements.form.addEventListener("submit", async (event) => {
     setItemDialogFeedback(`${savedCount} de ${items.length} brinquedos salvos.${failures} Aguarde a conclusão do envio.`);
   }
 
+  async function rememberAttempt(item, attempt) {
+    batchEditor.setAttempt(item.id, attempt);
+    try { await draftStore.flush(); } catch { showDraftState(); }
+  }
+
+  async function acceptSaved(item, savedItem, uploadedImage = null) {
+    if (uploadedImage && uploadedImage.path !== savedItem.image_path) {
+      try { await removeToyImage(uploadedImage.path); } catch { cleanupWarnings += 1; }
+    }
+    confirmedById.set(savedItem.id, savedItem);
+    batchEditor.markSaved(item.id);
+    currentItems = [savedItem, ...currentItems.filter((current) => current.id !== savedItem.id)];
+    itemsLoadVersion += 1;
+    savedCount += 1;
+    hiddenBySearch ||= !normalizeSearch(savedItem.title).includes(normalizeSearch(elements.search.value));
+    updateSaveProgress();
+  }
+
   let nextItemIndex = 0;
   async function saveNextItems() {
     while (nextItemIndex < items.length) {
       const item = items[nextItemIndex++];
-      batchEditor.setItemMessage(item.id, "Enviando foto…");
-      let uploadedImage = null;
+      if (confirmedById.has(item.id)) {
+        await acceptSaved(item, confirmedById.get(item.id), item.attempt?.image);
+        continue;
+      }
+      let uploadedImage = item.attempt?.image || null;
+      let inserting = false;
       let savedItem;
       try {
-        uploadedImage = await uploadToyImage(currentList.id, item.file);
+        if (!uploadedImage) {
+          batchEditor.setItemMessage(item.id, "Enviando foto…");
+          await rememberAttempt(item, { phase: "uploading", image: null });
+          uploadedImage = await uploadToyImage(currentList.id, item.file);
+        }
+        await rememberAttempt(item, { phase: "saving", image: uploadedImage });
         batchEditor.setItemMessage(item.id, "Salvando brinquedo…");
+        inserting = true;
         savedItem = await createGiftItem({
+          id: item.id,
           listId: currentList.id,
           title: item.title,
           price: item.price,
@@ -807,54 +1006,80 @@ elements.form.addEventListener("submit", async (event) => {
           imagePath: uploadedImage.path,
         });
       } catch (error) {
-        failedCount += 1;
-        let message = "Não foi possível salvar este brinquedo. Tente novamente.";
-        if (uploadedImage) {
+        let message = "Não foi possível enviar esta foto. Tente novamente.";
+        if (inserting) {
+          let checked = false;
           try {
-            await removeToyImage(uploadedImage.path);
-          } catch (cleanupError) {
-            message += " A foto enviada não pôde ser apagada do Storage.";
+            const confirmed = await getGiftItems(currentList.id);
+            savedItem = confirmed.find((current) => current.id === item.id);
+            checked = true;
+          } catch { /* Sem confirmação, a foto pode pertencer a uma gravação concluída. */ }
+          if (savedItem) {
+            await acceptSaved(item, savedItem, uploadedImage);
+            continue;
+          }
+          const definitiveFailure = checked && /^[0-9A-Z]{5}$/.test(error.code || "") &&
+            error.code !== "23505" && error.code !== "40003" && !error.code.startsWith("08");
+          message = "Não foi possível confirmar este brinquedo. O rascunho foi mantido para conferir e tentar novamente.";
+          if (definitiveFailure) {
+            message = "Não foi possível salvar este brinquedo. Tente novamente.";
+            try {
+              await removeToyImage(uploadedImage.path);
+              uploadedImage = null;
+            } catch {
+              message += " A foto enviada não pôde ser apagada do Storage.";
+            }
           }
         }
+        await rememberAttempt(item, uploadedImage ? { phase: "uncertain", image: uploadedImage } : null);
+        failedCount += 1;
         batchEditor.setItemMessage(item.id, message, "error");
         updateSaveProgress();
         continue;
       }
-
-      // Retira somente itens confirmados, para a próxima tentativa não reenviá-los.
-      batchEditor.markSaved(item.id);
-      currentItems = [savedItem, ...currentItems];
-      itemsLoadVersion += 1;
-      savedCount += 1;
-      hiddenBySearch ||= !normalizeSearch(savedItem.title).includes(normalizeSearch(elements.search.value));
-      updateSaveProgress();
+      await acceptSaved(item, savedItem, uploadedImage);
     }
   }
 
   try {
+    if (!await confirmDraftAccount()) return;
+    try { await draftStore.flush(); } catch { showDraftState(); }
+    setItemDialogFeedback("Conferindo os brinquedos já salvos…");
+    try {
+      const confirmed = await getGiftItems(currentList.id);
+      confirmedById = new Map(confirmed.map((item) => [item.id, item]));
+    } catch {
+      setItemDialogFeedback("Não foi possível conferir os envios anteriores. Verifique a conexão e tente salvar novamente; seu preenchimento foi mantido.", "error");
+      return;
+    }
     for (const item of items) batchEditor.setItemMessage(item.id, "Aguardando envio…");
     updateSaveProgress();
-    const simultaneousItems = Math.min(3, items.length);
-    await Promise.all(Array.from({ length: simultaneousItems }, () => saveNextItems()));
+    await Promise.all(Array.from({ length: Math.min(3, items.length) }, () => saveNextItems()));
+    try { await draftStore.flush(); } catch { showDraftState(); }
 
     if (savedCount > 0) {
       renderItems(currentItems);
       await loadItems();
     }
-
     if (failedCount > 0) {
       const saved = savedCount === 1 ? "1 brinquedo salvo." : `${savedCount} brinquedos salvos.`;
       const remaining = failedCount === 1 ? "1 não foi salvo." : `${failedCount} não foram salvos.`;
-      setItemDialogFeedback(`${saved} ${remaining} Confira os itens restantes e tente novamente.`, "error");
+      const warning = cleanupWarnings ? " Uma foto de outra tentativa não pôde ser apagada do armazenamento." : "";
+      setItemDialogFeedback(`${saved} ${remaining} Confira os itens restantes e tente novamente.${warning}`, "error");
     } else {
       itemDialog.close("saved");
       const message = savedCount === 1 ? "Brinquedo salvo com sucesso." : `${savedCount} brinquedos salvos com sucesso.`;
-      setFeedback(hiddenBySearch ? `${message} Limpe a busca para ver todos.` : message, "success");
+      const warning = cleanupWarnings ? " Uma foto de uma tentativa anterior não pôde ser apagada do armazenamento." : "";
+      setFeedback(`${message}${hiddenBySearch ? " Limpe a busca para ver todos." : ""}${warning}`,
+        warning ? "error" : "success", warning ? 8000 : 5000);
     }
+  } catch {
+    setItemDialogFeedback("Não foi possível concluir o envio. Seu preenchimento foi mantido; confira a conexão e tente novamente.", "error");
   } finally {
     isSavingItem = false;
     elements.form.removeAttribute("aria-busy");
     batchEditor.setLocked(false);
+    showDraftState();
   }
 });
 
@@ -974,6 +1199,9 @@ async function initialize() {
       return;
     }
 
+    currentUserId = session.user.id;
+    if (!currentUserId) throw new Error("A sessão não possui identificação da conta.");
+    draftStore = createItemDraftStore(currentUserId, listId, showDraftState);
     currentList = await getGiftListById(listId);
     elements.listName.textContent = `Lista de ${currentList.child_name}`;
     elements.listDate.textContent = `Evento: ${formatDate(currentList.event_date)}`;

@@ -1540,6 +1540,34 @@
   font-weight: 800;
 }
 
+.admin-page .batch-draft-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block: 0.75rem;
+}
+
+.admin-page .batch-draft-controls p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.admin-page .batch-draft-controls p[data-variant="error"] {
+  color: var(--admin-rose);
+}
+
+.admin-page .batch-draft-controls button {
+  min-height: 2.75rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--admin-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
 .admin-page .item-batch-list {
   display: grid;
   align-items: start;

@@ -103,12 +103,17 @@
                 </div>
             </div>
             <p id="batch-items-summary" class="batch-items-summary" role="status" aria-live="polite">Nenhuma foto selecionada</p>
-            <p id="batch-items-empty" class="field-help">As fotos ficam nesta tela até você salvar. Fechar sem salvar descarta o preenchimento.</p>
+            <p id="batch-items-empty" class="field-help">Selecione fotos para começar. Seu rascunho fica guardado neste aparelho.</p>
+            <div class="batch-draft-controls">
+              <p id="batch-draft-status" class="field-help" role="status" aria-live="polite"></p>
+              <button id="retry-item-draft" class="text-button" type="button" hidden>Tentar guardar rascunho</button>
+              <button id="discard-item-draft" class="text-button" type="button" hidden>Descartar rascunho</button>
+            </div>
             <ul id="batch-items" class="item-batch-list" aria-label="Brinquedos para cadastrar"></ul>
             <p id="new-item-dialog-feedback" class="admin-dialog-feedback" role="status" aria-live="polite" hidden></p>
           </div>
           <footer class="admin-dialog-actions">
-            <button class="button button-secondary" type="button" data-dialog-close>Cancelar</button>
+            <button class="button button-secondary" type="button" data-dialog-close>Fechar</button>
             <button id="new-item-submit" class="button button-primary" type="submit" disabled>Salvar brinquedos</button>
           </footer>
         </form>

@@ -149,6 +149,14 @@ cadastro em lote mantém seu comportamento anterior de recusar a foto afetada.
 
 ## 6. Validação pendente no ambiente real
 
+O cadastro em lote aceita UUID fornecido pelo cliente na coluna `gift_items.id`
+já existente. Ele é persistido no rascunho IndexedDB para recuperar envios sem
+duplicação. Não há tabela de rascunhos nem nova migração/permissão. Antes de
+reenviar, consulta itens confirmados; respostas incertas preservam a foto até
+conferir o resultado, em vez de remover uma imagem possivelmente publicada.
+O limite de três envios simultâneos permanece. Uploads e gravações interrompidos
+não formam uma transação única entre navegador, banco e Storage.
+
 - Entrar com uma vendedora cadastrada e confirmar criação, leitura, mudança
   de status e exclusões pela administração.
 - Confirmar bloqueio de operações administrativas e uploads para anônimos e

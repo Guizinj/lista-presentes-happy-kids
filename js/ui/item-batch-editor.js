@@ -10,9 +10,9 @@ export function createItemBatchEditor({
   emptyState,
   onChange,
   onFeedback,
+  onDraftChange = () => {},
 }) {
   let entries = [];
-  let nextId = 0;
   let generation = 0;
   let preparing = false;
   let locked = false;
@@ -34,8 +34,11 @@ export function createItemBatchEditor({
   }
 
   photoDialog.querySelector("[data-photo-close]").addEventListener("click", closePhoto);
-  photoDialog.addEventListener("cancel", (event) => {
+  photoDialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    // Cancela o gesto nativo antes de fechar, preservando o diálogo que está atrás.
     event.preventDefault();
+    event.stopPropagation();
     closePhoto();
   });
   photoDialog.addEventListener("close", () => {
@@ -93,18 +96,22 @@ export function createItemBatchEditor({
     discard(entries[index]);
     entries.splice(index, 1);
     update();
+    onDraftChange(exportDraft());
     if (returnFocus) {
       const next = entries[index] || entries[index - 1];
       (next?.title || galleryInput).focus({ preventScroll: true });
     }
   }
 
-  function append(prepared) {
-    const id = `pending-item-${++nextId}`;
+  function append(prepared, saved = null) {
+    const id = saved?.id || crypto.randomUUID();
     const element = template.content.firstElementChild.cloneNode(true);
     const entry = {
       id,
       file: prepared.file,
+      originalName: prepared.originalName,
+      details: prepared.details,
+      attempt: saved?.attempt || null,
       previewUrl: URL.createObjectURL(prepared.file),
       element,
       fieldset: element.querySelector("fieldset"),
@@ -128,8 +135,11 @@ export function createItemBatchEditor({
       input.addEventListener("input", () => {
         input.setCustomValidity("");
         entry.message.hidden = true;
+        onDraftChange(exportDraft());
       });
     }
+    entry.title.value = saved?.title || "";
+    entry.price.value = saved?.price || "";
     entry.remove.addEventListener("click", () => {
       if (!locked) remove(id, true);
     });
@@ -139,6 +149,15 @@ export function createItemBatchEditor({
     entries.push(entry);
     container.append(element);
     update();
+    if (!saved) onDraftChange(exportDraft());
+  }
+
+  function exportDraft() {
+    return entries.map((entry) => ({
+      id: entry.id, file: entry.file, originalName: entry.originalName,
+      details: entry.details, title: entry.title.value, price: entry.price.value,
+      attempt: entry.attempt,
+    }));
   }
 
   async function handleSelection(event) {
@@ -205,6 +224,26 @@ export function createItemBatchEditor({
 
   return {
     clear,
+    stopPreparation() {
+      generation += 1;
+      preparing = false;
+      galleryInput.value = "";
+      cameraInput.value = "";
+      update();
+    },
+    exportDraft,
+    restore(draft) {
+      clear();
+      for (const entry of draft) append({
+        file: entry.file, originalName: entry.originalName, details: entry.details,
+      }, entry);
+    },
+    setAttempt(id, attempt) {
+      const entry = entries.find((current) => current.id === id);
+      if (!entry) return;
+      entry.attempt = attempt;
+      onDraftChange(exportDraft());
+    },
     validate,
     isPreparing: () => preparing,
     getItems: () => entries.map((entry) => ({
@@ -212,6 +251,7 @@ export function createItemBatchEditor({
       file: entry.file,
       title: entry.title.value.trim(),
       price: Number(entry.price.value),
+      attempt: entry.attempt,
     })),
     setLocked(value) {
       locked = value;

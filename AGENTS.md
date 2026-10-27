@@ -42,9 +42,13 @@ ainda pendentes. Consulte MAPA-PROJETO.md para arquivos, fluxos e limitações.
   nome e preço próprios; a câmera acrescenta uma foto por vez. Os itens só são
   enviados ao salvar, com até três brinquedos em processamento simultâneo;
   uma vaga livre inicia o próximo pendente. O progresso conta somente os salvos.
-  Confirmados saem do editor e os que falham permanecem
-  preenchidos para tentar novamente. Cancelar descarta o conjunto local e suas
-  URLs temporárias; não há rascunhos persistentes nem alteração de schema/RLS.
+  Confirmados saem do editor e os que falham permanecem preenchidos para tentar
+  novamente. Fotos e campos são guardados automaticamente em IndexedDB, por
+  conta/lista, inclusive ao fechar diálogo/navegador ou sair da conta. Reabrir
+  recupera diretamente; “Descartar rascunho” pede confirmação. Falhas locais são
+  informadas sem anunciar gravação. IDs persistentes evitam reenviar confirmados;
+  respostas incertas são conferidas antes de apagar fotos. Esc da prévia fecha
+  somente a foto. Não houve alteração de schema/RLS.
   Imagens grandes são otimizadas para JPEG com lado maior até 1.600 px e qualidade
   0,82; se houver falha, somente a foto afetada é recusada.
 - As listas aceitam capa opcional escolhida no dispositivo ou pela câmera,

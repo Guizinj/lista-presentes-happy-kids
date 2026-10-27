@@ -30,10 +30,11 @@ export async function getGiftItems(listId) {
   return data;
 }
 
-export async function createGiftItem({ listId, title, price, imageUrl, imagePath }) {
+export async function createGiftItem({ id, listId, title, price, imageUrl, imagePath }) {
   const { data, error } = await getClient()
     .from("gift_items")
     .insert({
+      ...(id ? { id } : {}),
       list_id: listId,
       title: title.trim(),
       price,
