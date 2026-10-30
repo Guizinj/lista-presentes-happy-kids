@@ -10,7 +10,7 @@ export const STORAGE_BUCKET = "toys_images";
 
 // Informe somente os dígitos do WhatsApp comercial, incluindo DDI e DDD.
 // Exemplo: 5585XXXXXXXXX. Enquanto estiver vazio, o CTA de compra não aparece.
-export const STORE_WHATSAPP_NUMBER = "5581993369736";
+export const STORE_WHATSAPP_NUMBER = "5581993043504";
 
 export function isSupabaseConfigured() {
   const url = SUPABASE_URL.trim();
