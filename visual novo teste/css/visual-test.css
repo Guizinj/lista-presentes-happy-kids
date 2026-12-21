@@ -1,0 +1,401 @@
+/* Tema experimental compartilhado. Os módulos e contratos da aplicação são preservados. */
+:root {
+  --visual-ink: #273047;
+  --visual-muted: #586575;
+  --visual-line: #dfe5e7;
+  --visual-paper: #ffffff;
+  --visual-blue-wash: color-mix(in srgb, var(--logo-azul) 9%, white);
+  --visual-pink-wash: color-mix(in srgb, var(--logo-rosa) 7%, white);
+  --visual-orange-wash: color-mix(in srgb, var(--logo-laranja) 8%, white);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --duration-press: 160ms;
+  --duration-dialog: 280ms;
+  --duration-progress: 500ms;
+}
+
+html { background: var(--visual-paper); color: var(--visual-ink); }
+body { background: var(--visual-paper); }
+:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--visual-ink);
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  border-color: var(--visual-ink);
+  box-shadow: inset 0 0 0 1px var(--visual-ink);
+}
+.button, .admin-page .button { border-radius: 0.75rem; box-shadow: none; }
+.button:hover, .gift-card:hover { transform: none; }
+.eyebrow, .admin-page .eyebrow {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--fonte-textos);
+  font-weight: 700;
+}
+.admin-page {
+  --admin-ink: var(--visual-ink);
+  --admin-muted: var(--visual-muted);
+  --admin-line: var(--visual-line);
+  --admin-canvas: var(--visual-blue-wash);
+  background: var(--visual-paper);
+}
+.admin-page .workspace-shell { width: min(100% - 2rem, 68rem); padding-top: 1.5rem; }
+.admin-page .admin-topbar {
+  width: min(100% - 2rem, 68rem);
+  min-height: 4rem;
+  border-bottom: 0;
+}
+.admin-page .admin-area-label { font-size: 0.75rem; font-weight: 700; }
+.admin-page .area-dot { width: 0.5rem; height: 0.5rem; }
+.admin-page .dashboard-heading, .admin-page .list-detail-heading {
+  position: relative;
+  margin-bottom: 1.75rem;
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 0.5rem 1.75rem 1.75rem 1.75rem;
+  background: var(--visual-blue-wash);
+  border-inline-start: 4px solid var(--logo-azul);
+}
+.admin-page .list-detail-heading {
+  background: var(--visual-orange-wash);
+  border-inline-start-color: var(--logo-laranja);
+}
+.admin-page h1 { font-weight: 500; letter-spacing: -0.015em; line-height: 1.16; }
+.admin-page .dashboard-heading h1, .admin-page .list-detail-heading h1 {
+  font-size: clamp(1.75rem, 4vw, 2.625rem);
+}
+.admin-page .dashboard-heading .panel-description { max-width: 44ch; }
+.admin-page .dashboard-identity { min-width: 0; }
+.admin-page .dashboard-account p { overflow-wrap: anywhere; }
+.admin-page .admin-panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.admin-page .admin-panel h2 { font-size: 1.375rem; font-weight: 500; }
+.admin-page .lists-panel > .panel-heading { margin-bottom: 1rem; padding: 0; }
+.admin-page .panel-heading { align-items: center; }
+.admin-page .panel-heading .button { min-height: 2.75rem; }
+.admin-page .list-filter-fields {
+  padding: 1rem;
+  border: 0;
+  border-radius: 1rem;
+  background: #f5f7f8;
+}
+.admin-page .lists-panel .list-filter-fields { margin-top: 0; }
+.admin-page .field-group label, .admin-page .field-label { font-weight: 700; }
+.admin-page input, .admin-page .list-filter-fields select {
+  min-height: 3rem;
+  border-color: var(--visual-line);
+  border-radius: 0.75rem;
+  background-color: white;
+  box-shadow: none;
+  font-size: 1rem;
+}
+.admin-page .list-filter-fields select { padding-block: 0.75rem; }
+.admin-page .list-results-bar { margin-block: 1rem; color: var(--visual-muted); }
+.admin-page .list-summary { gap: 0.875rem; }
+.admin-page .list-summary > li {
+  grid-template-columns: clamp(3.5rem, 17vw, 5rem) minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  border-radius: 1.125rem;
+  background: white;
+  box-shadow: none;
+}
+.admin-page .list-summary strong { font-weight: 500; font-size: 1.125rem; line-height: 1.3; }
+.admin-page .list-summary .panel-description { margin-top: 0.375rem; }
+.admin-page .list-item-count { font-weight: 600; }
+.admin-page .list-cover { border: 0; border-radius: 0.75rem; }
+.admin-page .list-date-badge { border: 0; background: var(--visual-blue-wash); border-radius: 0.75rem; }
+.admin-page .list-date-month { background: transparent; padding-top: 0.5rem; }
+.admin-page .list-date-day { padding-bottom: 0.625rem; font-size: 1.75rem; }
+.admin-page .list-summary-actions a { border-radius: 0.625rem; color: var(--visual-ink); font-weight: 700; }
+.admin-page .list-summary-actions a:first-child { background: #f4f6f7; }
+.admin-page .list-summary-actions a:first-child::after { content: none; }
+.admin-page .button-primary {
+  border-color: var(--logo-laranja);
+  background: var(--logo-laranja);
+  color: #302416;
+  font-weight: 800;
+}
+.admin-page .button-neutral, .admin-page .button-secondary {
+  border-color: var(--visual-line);
+  background: white;
+  color: var(--visual-ink);
+}
+.admin-page .button-danger, .admin-page .button-delete, .admin-page #confirmation-confirm {
+  border-color: color-mix(in srgb, var(--logo-rosa) 35%, white);
+  background: var(--visual-pink-wash);
+  color: color-mix(in srgb, var(--logo-rosa) 65%, var(--visual-ink));
+  box-shadow: none;
+}
+.admin-page .admin-back-link { font-weight: 700; }
+.admin-page .list-detail-heading .eyebrow { color: var(--visual-muted); }
+.admin-page .items-panel-heading { margin-bottom: 1.25rem; }
+.admin-page #item-search-form { max-width: 35rem; }
+.admin-page .list-options-toggle { border: 1px solid var(--visual-line); border-radius: 0.75rem; }
+.admin-page .item-management-list { gap: 0.875rem; }
+.admin-page .item-management-card { border-radius: 1rem; box-shadow: none; }
+.admin-page .item-management-card:hover { box-shadow: none; border-color: var(--logo-azul); }
+.admin-page .item-management-title { font-weight: 500; }
+.admin-page .item-price { color: var(--visual-ink); font-weight: 500; }
+.admin-page .item-management-content { padding: 0.75rem; }
+.admin-page .item-edit-button { color: var(--visual-muted); background: transparent; border-radius: 50%; }
+.admin-page .status-badge, .status-badge {
+  background: color-mix(in srgb, var(--logo-verde) 17%, white);
+  color: color-mix(in srgb, var(--logo-verde) 25%, var(--visual-ink));
+  font-weight: 800;
+}
+.admin-page .status-badge[data-status="sold"], .status-badge[data-status="sold"] {
+  background: #edf0f2;
+  color: var(--visual-muted);
+}
+.admin-page .admin-empty-state, .status-panel {
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--visual-blue-wash);
+  box-shadow: none;
+}
+.admin-page .admin-form-dialog, .admin-page .confirmation-dialog { border: 0; border-radius: 1.25rem; }
+.admin-page .admin-dialog-header { background: var(--visual-blue-wash); border-bottom: 0; }
+.admin-page .admin-dialog-header h2 { font-weight: 500; font-size: clamp(1.375rem, 3vw, 1.75rem); }
+.admin-page .admin-dialog-header .eyebrow { display: none; }
+.admin-page .item-details-header > h2 { grid-column: 1; grid-row: 1; }
+.admin-page .item-details-header-actions {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  justify-self: end;
+}
+.admin-page .admin-dialog-actions { background: #f8f9fa; }
+.admin-page .batch-photo-picker { background: var(--visual-blue-wash); border: 0; border-radius: 1rem; }
+.admin-page .batch-item-entry { border-radius: 1rem; box-shadow: none; }
+.admin-page .batch-item-header { background: transparent; }
+.admin-page .list-cover-picker, .admin-page .item-photo-editor { border-color: var(--visual-line); }
+.admin-page .admin-footer { padding-top: 1rem; font-size: 0.75rem; color: var(--visual-muted); }
+.admin-page .admin-login-layout { gap: 2rem; align-items: center; }
+.admin-page .login-intro { padding: 1.5rem; border-radius: 0.5rem 2rem 2rem 2rem; background: var(--visual-blue-wash); }
+.admin-page .login-intro h1 { max-width: 17ch; font-size: clamp(2rem, 4vw, 3.25rem); }
+.admin-page .login-benefits { gap: 0.875rem; }
+.admin-page .login-card { padding: 1.5rem; border: 1px solid var(--visual-line); border-radius: 1.25rem; }
+.admin-page .login-card-icon { display: none; }
+.login-brand { display: block; width: min(12rem, 75%); height: auto; margin-bottom: 2rem; }
+.admin-page .login-intro > .eyebrow { display: none; }
+
+/* A entrada apresenta a marca e o fluxo real, sem ilustração de catálogo fictício. */
+.admin-page.welcome-page { background: var(--visual-blue-wash); }
+.admin-page .welcome-hero { display: block; max-width: 48rem; margin: 1rem auto 2rem; }
+.welcome-brand { display: block; width: min(15rem, 80%); height: auto; margin-bottom: 3rem; }
+.admin-page .welcome-copy h1 { max-width: 17ch; font-size: clamp(2.5rem, 7vw, 4rem); font-weight: 500; }
+.admin-page .welcome-description { max-width: 45ch; color: var(--visual-muted); }
+.admin-page .welcome-cta { margin-top: 1.5rem; }
+.admin-page .welcome-workflow { max-width: 48rem; margin-inline: auto; border-top: 1px solid color-mix(in srgb, var(--logo-azul) 25%, white); }
+.admin-page .welcome-workflow article { padding-block: 1.25rem; }
+.admin-page .workflow-step { color: color-mix(in srgb, var(--logo-azul) 45%, var(--visual-ink)); }
+.admin-page .welcome-workflow h2 { font-weight: 500; }
+
+/* O catálogo funciona como um convite: marca, aniversariante e presentes. */
+.public-page .site-shell { width: min(100% - 1.5rem, 68rem); padding-top: 1rem; }
+.public-list-header {
+  width: 100%; max-width: none; padding: 1.75rem 1rem 2rem;
+  border-radius: 0.5rem 2rem 2rem 2rem;
+  background: var(--visual-pink-wash);
+}
+.public-list-logo { width: 11rem; margin-bottom: 1.5rem; }
+.public-list-header h1 { max-width: 25ch; font-size: clamp(1.625rem, 5vw, 2.5rem); font-weight: 500; }
+.public-list-header #list-event-date { margin-top: 0.75rem; color: var(--visual-muted); }
+.public-catalog { margin-top: 2rem; }
+.catalog-heading { align-items: baseline; gap: 0.5rem; margin-bottom: 1.125rem; }
+.catalog-heading h2 { font-size: 1.375rem; }
+.catalog-count { color: var(--visual-muted); }
+.gift-grid { gap: 0.875rem; }
+.gift-card { border-radius: 1rem; box-shadow: none; }
+.gift-card:hover { box-shadow: none; border-color: var(--logo-azul); }
+.gift-photo-button, .image-fallback { background: var(--visual-pink-wash); }
+.gift-card-content { padding: 0.75rem; gap: 0.5rem; }
+.gift-card-content h3 { text-transform: none; }
+.gift-card-price, .gallery-price { color: var(--visual-ink); }
+.gallery-dialog { background: white; }
+.gallery-details { padding: 1rem; border-radius: 1rem; background: var(--visual-blue-wash); }
+.gallery-details h2 { text-transform: none; }
+.gallery-message { color: var(--visual-muted); }
+.gallery-whatsapp { box-shadow: none; }
+.gallery-navigation .button { border-radius: 0.75rem; }
+.admin-page .admin-form-dialog[open], .admin-page .welcome-art, .admin-page .welcome-copy { animation: none; }
+
+@media (min-width: 40rem) {
+  .admin-page .list-filter-fields { grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.55fr); }
+  .admin-page .dashboard-heading, .admin-page .list-detail-heading { padding: 2rem; }
+  .public-list-header { padding: 2.5rem 2rem; }
+}
+@media (min-width: 48rem) and (max-width: 55.99rem) {
+  .admin-page .list-summary { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 56rem) {
+  .admin-page .list-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-page .list-summary > li { grid-template-columns: 5rem minmax(0, 1fr); }
+  .admin-page .workspace-shell { padding-top: 2rem; }
+  .admin-page .welcome-hero { padding-top: 2rem; }
+}
+@media (max-width: 35.99rem) {
+  .admin-page .workspace-shell, .admin-page .admin-topbar { width: calc(100% - 1.5rem); }
+  .admin-page .dashboard-heading, .admin-page .list-detail-heading { padding: 1.25rem; }
+  .admin-page .list-summary > li { padding: 0.875rem; gap: 0.75rem; }
+  .admin-page input, .admin-page select { font-size: 1rem; }
+  .admin-page .admin-dialog-header, .admin-page .admin-dialog-body { padding: 1rem; }
+  .admin-page .admin-dialog-actions { padding: 0.875rem 1rem max(0.875rem, env(safe-area-inset-bottom)); }
+  .admin-page .admin-form-dialog { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
+  .admin-page .item-dialog { height: calc(100dvh - 1rem); }
+  .admin-page .login-intro { padding: 1.25rem; }
+  .admin-page .login-card { padding: 1.25rem; }
+  .gift-grid { gap: 0.625rem; }
+  .gift-card-content { padding: 0.625rem; }
+  .catalog-count { flex-basis: 100%; }
+}
+
+/* Após as variantes dos controles para preservar o foco, inclusive no seletor de período. */
+.admin-page :is(button, a, input, select, textarea):focus-visible,
+.public-page :is(button, a, input, select, textarea, [role="button"]):focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--visual-ink);
+}
+
+/* Conteúdo não se move ao filtrar ou navegar entre as fotos. */
+.gift-card, .admin-page .item-management-card { position: relative; }
+.gift-card:focus-visible::after,
+.admin-page .item-management-card:focus-visible::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 2px solid var(--visual-ink);
+  border-radius: inherit;
+  pointer-events: none;
+  content: "";
+}
+.admin-page .list-search-control:focus-within svg { color: var(--visual-ink); }
+.admin-page #list-period:has(option:checked:not([value="all"])) {
+  border-color: var(--admin-teal);
+  background-color: var(--visual-blue-wash);
+}
+.admin-page .list-filter-fields:disabled { opacity: 0.65; }
+.admin-page :is(input, select):focus-visible { transition: none; }
+.admin-page :is(button, a), .public-page :is(button, a, [role="button"]) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+html[data-input-method="pointer"] :is(.button, .gift-card, .item-management-card, .item-edit-button, .list-edit-button, .list-options-toggle, .admin-dialog-close) {
+  transition: transform var(--duration-press) var(--ease-out);
+}
+html[data-input-method="pointer"] :is(button, a.button):not(:disabled):not([aria-busy="true"]):active {
+  transform: scale(0.97);
+}
+html[data-input-method="pointer"] .gift-card:active,
+html[data-input-method="pointer"] .admin-page .item-management-card:active {
+  transform: scale(0.99);
+  border-color: var(--visual-ink);
+}
+html[data-input-method="keyboard"] :is(button, a, input, select, .gift-card) {
+  transition: none;
+}
+html[data-input-method="keyboard"] :is(button, a, .gift-card):active { transform: none; }
+.gift-photo-button:hover .gift-card-image { transform: none; }
+@media (hover: hover) and (pointer: fine) {
+  .admin-page :is(.list-edit-button, .item-edit-button, .list-options-toggle):hover {
+    background: var(--visual-blue-wash);
+    color: var(--visual-ink);
+  }
+  .gift-card:hover, .admin-page .item-management-card:hover { border-color: var(--admin-teal, var(--logo-azul)); }
+}
+
+.admin-page button[aria-busy="true"] {
+  position: relative;
+  padding-inline: 2rem;
+  opacity: 1;
+  cursor: progress;
+}
+.admin-page button[aria-busy="true"]::after,
+.admin-page .admin-empty-state[aria-busy="true"]::before,
+.public-page .status-panel[aria-busy="true"] h2::before {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.0625rem;
+  content: "";
+}
+.admin-page button[aria-busy="true"]::after {
+  position: absolute;
+  right: 0.625rem;
+}
+.admin-page :is(.item-edit-button, .list-edit-button)[aria-busy="true"] { padding: 0; }
+.admin-page :is(.item-edit-button, .list-edit-button)[aria-busy="true"] svg { visibility: hidden; }
+.admin-page :is(.item-edit-button, .list-edit-button)[aria-busy="true"]::after {
+  position: static;
+}
+.admin-page .admin-empty-state[aria-busy="true"]::before,
+.public-page .status-panel[aria-busy="true"] h2::before { margin-inline-end: 0.625rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .admin-page button[aria-busy="true"]::after,
+  .admin-page .admin-empty-state[aria-busy="true"]::before,
+  .public-page .status-panel[aria-busy="true"] h2::before {
+    animation: visual-progress var(--duration-progress) linear infinite;
+  }
+}
+@keyframes visual-progress { to { transform: rotate(360deg); } }
+
+.admin-page .feedback[data-variant="success"],
+.admin-page .admin-dialog-feedback[data-variant="success"] {
+  border-color: color-mix(in srgb, var(--logo-verde) 35%, white);
+  background: color-mix(in srgb, var(--logo-verde) 9%, white);
+  color: color-mix(in srgb, var(--logo-verde) 20%, var(--visual-ink));
+}
+.admin-page .feedback[data-variant="success"]::before {
+  background: color-mix(in srgb, var(--logo-verde) 22%, white);
+  color: inherit;
+}
+.admin-page .admin-dialog-feedback[data-variant="success"]::before {
+  margin-inline-end: 0.5rem;
+  font-weight: 800;
+  content: "✓";
+}
+.admin-page .feedback { transition: opacity 180ms var(--ease-out); }
+html[data-input-method="keyboard"] .admin-page .feedback { transition: none; }
+
+/* A entrada é opcional: navegadores sem @starting-style abrem imediatamente. */
+html[data-input-method="pointer"] :is(.admin-form-dialog, .confirmation-dialog, .gallery-dialog)[open] {
+  opacity: 1;
+  transform: scale(1);
+  transform-origin: center;
+  transition: opacity var(--duration-dialog) var(--ease-out), transform var(--duration-dialog) var(--ease-out);
+}
+html[data-input-method="pointer"] :is(.admin-form-dialog, .confirmation-dialog, .gallery-dialog)[open]::backdrop {
+  opacity: 1;
+  transition: opacity var(--duration-dialog) var(--ease-out);
+}
+@starting-style {
+  html[data-input-method="pointer"] :is(.admin-form-dialog, .confirmation-dialog, .gallery-dialog)[open] {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  html[data-input-method="pointer"] :is(.admin-form-dialog, .confirmation-dialog, .gallery-dialog)[open]::backdrop { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-input-method="pointer"] :is(button, a.button):not(:disabled):not([aria-busy="true"]):active,
+  html[data-input-method="pointer"] .gift-card:active,
+  html[data-input-method="pointer"] .admin-page .item-management-card:active { transform: none; }
+  html[data-input-method="pointer"] :is(.admin-form-dialog, .confirmation-dialog, .gallery-dialog)[open] {
+    transform: none;
+    transition: opacity var(--duration-press) var(--ease-out) !important;
+  }
+  html[data-input-method="pointer"] :is(.admin-form-dialog, .confirmation-dialog, .gallery-dialog)[open]::backdrop {
+    transition: opacity var(--duration-press) var(--ease-out) !important;
+  }
+  @starting-style {
+    html[data-input-method="pointer"] :is(.admin-form-dialog, .confirmation-dialog, .gallery-dialog)[open] { transform: none; }
+  }
+}
