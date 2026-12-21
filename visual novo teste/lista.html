@@ -27,6 +27,7 @@
     <main class="site-shell">
       <header class="page-intro public-list-header">
         <img class="public-list-logo" src="./logoteste.png" alt="Happy Kids Brinquedos" width="2064" height="504" />
+        <p class="public-list-label">Lista de presentes</p>
         <h1 id="list-title">Lista de presentes</h1>
         <p id="list-event-date">Preparando a lista para você.</p>
       </header>
@@ -43,9 +44,52 @@
           <div>
             <h2 id="catalog-title">Presentes da lista</h2>
           </div>
-          <p id="catalog-count" class="catalog-count" aria-live="polite"></p>
         </div>
-        <ul id="gift-items" class="gift-grid" aria-live="polite"></ul>
+        <form id="catalog-filters" class="public-filters" role="search" aria-label="Encontrar um presente">
+          <div class="field-group public-search-field">
+            <label for="gift-search">Buscar presente</label>
+            <div class="public-search-control">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+              <input id="gift-search" type="search" autocomplete="off" aria-controls="gift-items" />
+            </div>
+          </div>
+          <div class="public-filter-selects">
+            <div class="field-group">
+              <label for="gift-price">Preço (R$)</label>
+              <select id="gift-price" aria-controls="gift-items">
+                <option value="all">Todos</option>
+                <option value="under-50">Até 50</option>
+                <option value="50-100">50 a 100</option>
+                <option value="100-200">100 a 200</option>
+                <option value="over-200">Acima de 200</option>
+                <option value="no-price">Sem preço</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="gift-order">Ordenar por</label>
+              <select id="gift-order" aria-controls="gift-items">
+                <option value="default">Da lista</option>
+                <option value="lowest">Menor preço</option>
+                <option value="highest">Maior preço</option>
+              </select>
+            </div>
+          </div>
+          <fieldset class="public-status-filters">
+            <legend class="visually-hidden">Disponibilidade</legend>
+            <button class="public-status-button" type="button" data-status-filter="all" aria-pressed="true" aria-controls="gift-items">Todos</button>
+            <button class="public-status-button" type="button" data-status-filter="available" aria-pressed="false" aria-controls="gift-items">Disponíveis</button>
+            <button class="public-status-button" type="button" data-status-filter="sold" aria-pressed="false" aria-controls="gift-items">Comprados</button>
+          </fieldset>
+        </form>
+        <div class="public-results-bar">
+          <p id="catalog-count" class="catalog-count" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button id="clear-gift-filters" class="public-clear-filters" type="button" hidden>Limpar filtros</button>
+        </div>
+        <section id="catalog-empty" class="public-filter-empty" aria-labelledby="catalog-empty-title" hidden>
+          <h3 id="catalog-empty-title">Nenhum presente encontrado</h3>
+          <p>Tente outro nome ou ajuste os filtros.</p>
+        </section>
+        <ul id="gift-items" class="gift-grid"></ul>
       </section>
     </main>
 

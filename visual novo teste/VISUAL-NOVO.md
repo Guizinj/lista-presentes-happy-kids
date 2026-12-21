@@ -31,8 +31,9 @@ navegador e usaram dados de exemplo, sem gravar no ambiente real.
 - Tokens de marca intactos: rosa `#d73d6f`, laranja `#f66a09`, azul `#24b1a1`,
   verde `#7CBc42`; branco e texto `#273047` como apoio. Superfícies coloridas
   derivam dos tokens, sem uma segunda paleta de marca.
-- Cabeçalho azul para organizar listas; laranja para gestão; rosa para receber
-  convidados no catálogo. Fotos e conteúdo têm prioridade sobre decoração.
+- Cabeçalhos neutros, sem superfícies coloridas ou bordas laterais de marca.
+  Logo, títulos menores e data identificam cada tela com menos espaço ocupado.
+  O catálogo usa o nome da criança, sem repetir “Lista de presentes de” no título.
 - Uma coluna de aniversariantes no celular e tablet estreito, duas a partir de
   56rem. Capas à esquerda e Gerenciar/Visualizar lado a lado.
 - Brinquedos e catálogo mantêm duas colunas no celular e os breakpoints existentes.
@@ -41,8 +42,9 @@ navegador e usaram dados de exemplo, sem gravar no ambiente real.
 - Sem ilustração fictícia de presentes na entrada, rótulos decorativos em caixa
   alta ou animações automáticas de entrada.
 
-O ponto de personalidade está nas fotos e nos cabeçalhos com cor de marca;
-não foram adicionados indicadores, estatísticas ou controles sem função.
+O ponto de personalidade está na logo, nas fontes da loja e nas fotos. Cores de
+marca continuam nos estados e nas ações, com destaque contido. Não há indicadores
+ou estatísticas fictícias.
 
 ## Arquivos e fluxo preservado
 
@@ -54,7 +56,8 @@ simplificada. `iniciar-preview.cjs` é apenas uma ferramenta local de desenvolvi
 Serviços, armazenamento de rascunhos, configurações, SQL e imagens continuam
 idênticos aos originais. Os coordenadores das três páginas recebem atributos de
 acessibilidade e estados de UI; `js/ui/interaction-feedback.js` centraliza a
-modalidade de entrada e o carregamento dos botões. Os serviços fazem as mesmas
+modalidade de entrada, carregamento e transições de conteúdo. A galeria reutiliza
+essa transição na troca de fotos. Os serviços fazem as mesmas
 chamadas ao Supabase. O rascunho continua no IndexedDB, por conta e lista, com
 UUID persistente e fila de até três brinquedos.
 
@@ -80,7 +83,8 @@ conta real continuam pendentes. Não houve alteração de backend a validar por 
 ## Refinamento de interações — 21/12/2026
 
 Aplicadas as skills `emil-design-eng`, `animate` e `webapp-testing` fornecidas na
-raiz do projeto. Os ajustes são exclusivos desta cópia de teste.
+área de trabalho (as duas primeiras agora estão em `.agents/`). Os ajustes são
+exclusivos desta cópia de teste.
 
 | Antes | Depois | Motivo |
 | --- | --- | --- |
@@ -136,6 +140,41 @@ Scripts e capturas ficaram na pasta temporária do sistema (`happy-kids-polish`
 e `happy-kids-layout-review`); não entram na hospedagem. Não houve requisições ao
 Supabase real nem exceções JavaScript. A validação física em Safari/iOS continua
 pendente, assim como a avaliação de sensação do movimento no aparelho da loja.
+
+## Cabeçalhos e filtros do catálogo — recorte atual
+
+Entrada, login, administração, gestão, diálogos e catálogo agora têm cabeçalhos
+neutros. Foram removidos os blocos azul/laranja/rosa, a borda lateral colorida e
+os espaçamentos que davam aparência de banner. A identificação pública é alinhada
+à esquerda: logo pequena, rótulo “Lista de presentes”, nome e data.
+
+`lista.html` oferece busca por nome, faixa de preço, disponibilidade e ordenação.
+`js/pages/public-list.js` combina os controles sobre os dados já retornados pelas
+duas RPCs; nenhum filtro faz nova consulta ou altera registros. A busca ignora
+maiúsculas, minúsculas e acentos. O estado inicial mostra todos, na ordem original.
+
+Faixas: até R$ 50 inclusive; acima de R$ 50 até R$ 100; acima de R$ 100 até R$ 200;
+acima de R$ 200. Preço zero participa da primeira faixa. Sem preço aparece em
+“Todos” ou “Sem preço”, e fica ao final em ambas as ordenações. Empates preservam
+a ordem de origem. “Limpar filtros” restaura nome, preço, disponibilidade e ordem.
+Resultado vazio dos filtros é distinto de lista ainda sem brinquedos.
+
+Cartões abrem o item pelo ID, mesmo depois de filtrar e ordenar. A galeria segue
+a ordenação escolhida, mas percorre todos os presentes da lista, inclusive os
+comprados e os ocultos pelos filtros. O WhatsApp continua exclusivo dos disponíveis.
+
+Menus surgem a partir do acionador em 160 ms; detalhes mantêm 280 ms. Troca de foto
+e alterações dos filtros por ponteiro usam opacidade por 160 ms, sem mover cartões.
+Digitação e ações de teclado são imediatas; uma tecla cancela transições de
+conteúdo em andamento. Movimento reduzido elimina escalas e mantém somente
+opacidade. Fechar a galeria cancela a transição pendente. Não há dependência nova.
+
+Validação específica com preços 0, 49,90, 50, 50,01, 100, 100,01, 200, 200,01 e
+ausentes: limites das faixas, combinação de filtros, vazio, limpeza, empates,
+ordenação crescente/decrescente e abertura do item correto. Os testes cobriram
+320, 390, 768 e 1440 px com e sem movimento reduzido, teclado e WhatsApp. A revisão
+de layout usa também as sete dimensões listadas acima, com nomes longos e toque.
+Serviços simulados, sem requisições ao Supabase real.
 
 ## Publicação
 

@@ -1,4 +1,5 @@
 import { formatPrice } from "./item-card.js";
+import { animateContentChange, cancelContentAnimation } from "./interaction-feedback.js";
 
 export function createPublicGallery({ dialog, getPurchaseUrl }) {
   const elements = {
@@ -92,6 +93,7 @@ export function createPublicGallery({ dialog, getPurchaseUrl }) {
 
     currentIndex = (index + items.length) % items.length;
     render();
+    animateContentChange(elements.media);
   }
 
   function close() {
@@ -103,6 +105,7 @@ export function createPublicGallery({ dialog, getPurchaseUrl }) {
   elements.next.addEventListener("click", () => goTo(currentIndex + 1));
   dialog.addEventListener("close", unlockBackgroundScroll);
   dialog.addEventListener("close", resetSwipe);
+  dialog.addEventListener("close", () => cancelContentAnimation(elements.media));
 
   elements.image.addEventListener("error", () => {
     const item = getCurrentItem();
@@ -168,7 +171,7 @@ export function createPublicGallery({ dialog, getPurchaseUrl }) {
         dialog.showModal();
         lockBackgroundScroll();
       }
-      window.requestAnimationFrame(() => elements.close.focus());
+      window.requestAnimationFrame(() => { if (dialog.open) elements.close.focus(); });
     },
   };
 }

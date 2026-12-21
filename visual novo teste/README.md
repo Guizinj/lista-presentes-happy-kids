@@ -3,6 +3,11 @@
 Cópia experimental criada em 21/12/2026 para avaliar uma interface mais alegre,
 preservando os fluxos do projeto original.
 
+O recorte atual usa cabeçalhos neutros e compactos. A cliente pode buscar presentes,
+filtrar preço e disponibilidade e ordenar por valor; tudo é feito sobre os dados
+já carregados. Menus e galeria têm transições discretas, com movimento reduzido e
+ações de teclado preservados.
+
 Leia [VISUAL-NOVO.md](VISUAL-NOVO.md) para abrir a prévia, entender as alterações,
 ver os testes e os limites. O ponto de partida é `admin.html`; o catálogo é
 `lista.html?lista=SLUG_DA_LISTA`.

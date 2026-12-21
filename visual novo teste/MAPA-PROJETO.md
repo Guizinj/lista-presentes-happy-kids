@@ -6,6 +6,11 @@
 
 Na cópia experimental, a camada visual está em `css/visual-test.css` e o novo
 `js/ui/interaction-feedback.js` centraliza modalidade de entrada e carregamento.
+Os cabeçalhos são neutros e compactos. O catálogo público combina busca, faixas
+de preço, disponibilidade e ordenação no navegador, sem novas chamadas ao banco.
+A galeria usa a ordem escolhida e mantém todos os presentes navegáveis, inclusive
+os que não aparecem na grade filtrada. Transições de conteúdo e menus respeitam
+teclado e movimento reduzido.
 São 19 módulos JavaScript; as três páginas receberam somente integração de UI e
 atributos de acessibilidade. Serviços, SQL, configuração e persistência de
 rascunhos preservam os arquivos originais. Consulte os testes e tempos atuais

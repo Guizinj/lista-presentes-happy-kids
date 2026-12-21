@@ -1,4 +1,4 @@
-import "../ui/interaction-feedback.js";
+import { animateContentChange } from "../ui/interaction-feedback.js";
 import { STORE_WHATSAPP_NUMBER, isSupabaseConfigured } from "../config.js";
 import { supabaseInitializationError } from "../supabase-client.js";
 import { getPublicGiftItems, getPublicGiftList } from "../services/public-lists-service.js";
@@ -8,6 +8,7 @@ import { createGiftItemCard, formatPrice } from "../ui/item-card.js";
 const listSlug = new URLSearchParams(window.location.search).get("lista");
 let currentList = null;
 let currentItems = [];
+let selectedStatus = "all";
 
 const elements = {
   title: document.querySelector("#list-title"),
@@ -19,6 +20,13 @@ const elements = {
   count: document.querySelector("#catalog-count"),
   items: document.querySelector("#gift-items"),
   gallery: document.querySelector("#gift-gallery"),
+  filters: document.querySelector("#catalog-filters"),
+  search: document.querySelector("#gift-search"),
+  price: document.querySelector("#gift-price"),
+  order: document.querySelector("#gift-order"),
+  statusButtons: document.querySelectorAll("[data-status-filter]"),
+  clearFilters: document.querySelector("#clear-gift-filters"),
+  filterEmpty: document.querySelector("#catalog-empty"),
 };
 
 function isValidSlug(value) {
@@ -76,24 +84,88 @@ const gallery = createPublicGallery({
   getPurchaseUrl,
 });
 
-function renderItems(items) {
+function normalizeSearch(value) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
+}
+
+function matchesPrice(item) {
+  const price = item.price;
+  if (elements.price.value === "all") return true;
+  if (elements.price.value === "no-price") return price === null;
+  if (!Number.isFinite(price)) return false;
+  if (elements.price.value === "under-50") return price <= 50;
+  if (elements.price.value === "50-100") return price > 50 && price <= 100;
+  if (elements.price.value === "100-200") return price > 100 && price <= 200;
+  return price > 200;
+}
+
+function orderItems(items) {
+  const ordered = [...items];
+  if (elements.order.value === "default") return ordered;
+  return ordered.sort((first, second) => {
+    // Itens sem preço ficam ao final nas duas ordenações.
+    if (!Number.isFinite(first.price)) return Number.isFinite(second.price) ? 1 : 0;
+    if (!Number.isFinite(second.price)) return -1;
+    return elements.order.value === "lowest" ? first.price - second.price : second.price - first.price;
+  });
+}
+
+function renderItems() {
   elements.items.replaceChildren();
-  const availableCount = items.filter((item) => item.status === "available").length;
+  const query = normalizeSearch(elements.search.value);
+  const galleryItems = orderItems(currentItems);
+  const items = galleryItems.filter((item) =>
+    (!query || normalizeSearch(item.title).includes(query)) && matchesPrice(item) &&
+    (selectedStatus === "all" || item.status === selectedStatus),
+  );
+  const hasFilters = Boolean(query) || elements.price.value !== "all" ||
+    elements.order.value !== "default" || selectedStatus !== "all";
+  const availableCount = currentItems.filter((item) => item.status === "available").length;
   const itemLabel = items.length === 1 ? "presente" : "presentes";
   const availableLabel = availableCount === 1 ? "disponível" : "disponíveis";
 
-  elements.count.textContent = `${items.length} ${itemLabel}, ${availableCount} ${availableLabel}`;
+  elements.count.textContent = hasFilters
+    ? `${items.length} de ${currentItems.length} ${currentItems.length === 1 ? "presente" : "presentes"}`
+    : `${items.length} ${itemLabel}, ${availableCount} ${availableLabel}`;
+  elements.clearFilters.hidden = !hasFilters;
+  elements.filterEmpty.hidden = items.length > 0;
+  elements.statusButtons.forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.statusFilter === selectedStatus));
+  });
 
-  items.forEach((item, index) => {
+  items.forEach((item) => {
     const purchaseUrl = getPurchaseUrl(item);
     const card = createGiftItemCard(
       item,
-      () => gallery.open(currentItems, index),
+      // A galeria mantém todos os presentes, inclusive os ocultos pelos filtros.
+      () => gallery.open(galleryItems, galleryItems.findIndex((entry) => entry.id === item.id)),
       purchaseUrl,
     );
     elements.items.append(card);
   });
 }
+
+elements.filters.addEventListener("submit", (event) => event.preventDefault());
+elements.search.addEventListener("input", renderItems);
+for (const control of [elements.price, elements.order]) {
+  control.addEventListener("change", () => {
+    renderItems();
+    animateContentChange(elements.items);
+  });
+}
+elements.statusButtons.forEach((button) => button.addEventListener("click", () => {
+  if (selectedStatus === button.dataset.statusFilter) return;
+  selectedStatus = button.dataset.statusFilter;
+  renderItems();
+  animateContentChange(elements.items);
+}));
+elements.clearFilters.addEventListener("click", () => {
+  elements.filters.reset();
+  selectedStatus = "all";
+  renderItems();
+  elements.search.focus({ preventScroll: true });
+  animateContentChange(elements.items);
+});
 
 async function initialize() {
   if (!isSupabaseConfigured()) {
@@ -142,7 +214,7 @@ async function initialize() {
       return;
     }
 
-    elements.title.textContent = `Lista de presentes de ${currentList.childName}`;
+    elements.title.textContent = currentList.childName;
     elements.eventDate.textContent = `Aniversário: ${formatDate(currentList.eventDate)}`;
     document.title = `Lista de ${currentList.childName} | Happy Kids`;
 
@@ -156,7 +228,7 @@ async function initialize() {
       return;
     }
 
-    renderItems(currentItems);
+    renderItems();
     elements.statusPanel.hidden = true;
     elements.catalog.hidden = false;
   } catch (error) {
