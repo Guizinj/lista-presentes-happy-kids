@@ -32,7 +32,8 @@ navegador e usaram dados de exemplo, sem gravar no ambiente real.
   verde `#7CBc42`; branco e texto `#273047` como apoio. Superfícies coloridas
   derivam dos tokens, sem uma segunda paleta de marca.
 - Cabeçalhos neutros, sem superfícies coloridas ou bordas laterais de marca.
-  Logo, títulos menores e data identificam cada tela com menos espaço ocupado.
+  Logo, títulos menores e data identificam cada tela. No catálogo, a logo é
+  centralizada, com mais respiro; nome e data ficam alinhados à esquerda.
   O catálogo usa o nome da criança, sem repetir “Lista de presentes de” no título.
 - Uma coluna de aniversariantes no celular e tablet estreito, duas a partir de
   56rem. Capas à esquerda e Gerenciar/Visualizar lado a lado.
@@ -145,18 +146,19 @@ pendente, assim como a avaliação de sensação do movimento no aparelho da loj
 
 Entrada, login, administração, gestão, diálogos e catálogo agora têm cabeçalhos
 neutros. Foram removidos os blocos azul/laranja/rosa, a borda lateral colorida e
-os espaçamentos que davam aparência de banner. A identificação pública é alinhada
-à esquerda: logo pequena, rótulo “Lista de presentes”, nome e data.
+os espaçamentos que davam aparência de banner. A logo pública agora fica no centro,
+com 160 px no celular e 176 px a partir de 40rem, preservando sua proporção. O topo
+ganhou respiro; rótulo “Lista de presentes”, nome e data ficam alinhados à esquerda.
 
-`lista.html` oferece busca por nome, faixa de preço, disponibilidade e ordenação.
+`lista.html` oferece ordenação por menor/maior preço e Todos/Disponíveis/Comprados.
 `js/pages/public-list.js` combina os controles sobre os dados já retornados pelas
-duas RPCs; nenhum filtro faz nova consulta ou altera registros. A busca ignora
-maiúsculas, minúsculas e acentos. O estado inicial mostra todos, na ordem original.
+duas RPCs; nenhum filtro faz nova consulta ou altera registros. Busca e faixa de
+preço foram removidas da interface, do estado e dos estilos. O estado inicial
+mostra todos os presentes com menor preço primeiro.
 
-Faixas: até R$ 50 inclusive; acima de R$ 50 até R$ 100; acima de R$ 100 até R$ 200;
-acima de R$ 200. Preço zero participa da primeira faixa. Sem preço aparece em
-“Todos” ou “Sem preço”, e fica ao final em ambas as ordenações. Empates preservam
-a ordem de origem. “Limpar filtros” restaura nome, preço, disponibilidade e ordem.
+Itens sem preço seguem visíveis, ao final em ambas as ordenações. Preço zero é
+válido e empates preservam a ordem de origem. “Limpar filtros” restaura Todos e
+Menor preço, devolvendo o foco à ordenação.
 Resultado vazio dos filtros é distinto de lista ainda sem brinquedos.
 
 Cartões abrem o item pelo ID, mesmo depois de filtrar e ordenar. A galeria segue
@@ -165,16 +167,17 @@ comprados e os ocultos pelos filtros. O WhatsApp continua exclusivo dos disponí
 
 Menus surgem a partir do acionador em 160 ms; detalhes mantêm 280 ms. Troca de foto
 e alterações dos filtros por ponteiro usam opacidade por 160 ms, sem mover cartões.
-Digitação e ações de teclado são imediatas; uma tecla cancela transições de
+Ações de teclado são imediatas; uma tecla cancela transições de
 conteúdo em andamento. Movimento reduzido elimina escalas e mantém somente
 opacidade. Fechar a galeria cancela a transição pendente. Não há dependência nova.
 
-Validação específica com preços 0, 49,90, 50, 50,01, 100, 100,01, 200, 200,01 e
-ausentes: limites das faixas, combinação de filtros, vazio, limpeza, empates,
-ordenação crescente/decrescente e abertura do item correto. Os testes cobriram
-320, 390, 768 e 1440 px com e sem movimento reduzido, teclado e WhatsApp. A revisão
-de layout usa também as sete dimensões listadas acima, com nomes longos e toque.
-Serviços simulados, sem requisições ao Supabase real.
+Validação específica com preço zero, empates e preços ausentes: ordenação inicial,
+crescente/decrescente, disponibilidade combinada, resultado vazio, limpeza e
+abertura do item correto na galeria. Foram conferidos o centro e a proporção da
+logo, o respiro do cabeçalho e a ausência dos campos retirados. Os testes cobriram
+320, 360, 390, 412, 768, 1024 e 1440 px, com rodada adicional de movimento reduzido
+em 320, 390 e 1440 px, teclado e WhatsApp. Somente as duas RPCs iniciais foram
+chamadas durante os testes, com serviços simulados e sem tráfego ao Supabase real.
 
 ## Publicação
 

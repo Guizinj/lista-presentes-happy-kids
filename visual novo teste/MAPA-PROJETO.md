@@ -6,8 +6,9 @@
 
 Na cópia experimental, a camada visual está em `css/visual-test.css` e o novo
 `js/ui/interaction-feedback.js` centraliza modalidade de entrada e carregamento.
-Os cabeçalhos são neutros e compactos. O catálogo público combina busca, faixas
-de preço, disponibilidade e ordenação no navegador, sem novas chamadas ao banco.
+Os cabeçalhos são neutros. A logo pública é centralizada e tem mais respiro no
+topo. O catálogo oferece somente ordenação por preço e disponibilidade, sem busca
+ou faixas de valor, e inicia no menor preço. Não há novas chamadas ao banco.
 A galeria usa a ordem escolhida e mantém todos os presentes navegáveis, inclusive
 os que não aparecem na grade filtrada. Transições de conteúdo e menus respeitam
 teclado e movimento reduzido.

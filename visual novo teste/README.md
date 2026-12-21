@@ -3,10 +3,11 @@
 Cópia experimental criada em 21/12/2026 para avaliar uma interface mais alegre,
 preservando os fluxos do projeto original.
 
-O recorte atual usa cabeçalhos neutros e compactos. A cliente pode buscar presentes,
-filtrar preço e disponibilidade e ordenar por valor; tudo é feito sobre os dados
-já carregados. Menus e galeria têm transições discretas, com movimento reduzido e
-ações de teclado preservados.
+O recorte atual usa cabeçalhos neutros. No catálogo, a logo está centralizada e
+maior, com mais respiro; nome e data seguem alinhados à esquerda. A cliente pode
+ordenar por menor/maior preço e escolher Todos, Disponíveis ou Comprados. Busca e
+faixa de preço foram retiradas. A ordem inicial é menor preço primeiro. Menus e
+galeria mantêm transições discretas, movimento reduzido e teclado preservados.
 
 Leia [VISUAL-NOVO.md](VISUAL-NOVO.md) para abrir a prévia, entender as alterações,
 ver os testes e os limites. O ponto de partida é `admin.html`; o catálogo é

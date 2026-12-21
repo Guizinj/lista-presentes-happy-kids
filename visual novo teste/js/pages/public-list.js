@@ -21,8 +21,6 @@ const elements = {
   items: document.querySelector("#gift-items"),
   gallery: document.querySelector("#gift-gallery"),
   filters: document.querySelector("#catalog-filters"),
-  search: document.querySelector("#gift-search"),
-  price: document.querySelector("#gift-price"),
   order: document.querySelector("#gift-order"),
   statusButtons: document.querySelectorAll("[data-status-filter]"),
   clearFilters: document.querySelector("#clear-gift-filters"),
@@ -84,24 +82,8 @@ const gallery = createPublicGallery({
   getPurchaseUrl,
 });
 
-function normalizeSearch(value) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
-}
-
-function matchesPrice(item) {
-  const price = item.price;
-  if (elements.price.value === "all") return true;
-  if (elements.price.value === "no-price") return price === null;
-  if (!Number.isFinite(price)) return false;
-  if (elements.price.value === "under-50") return price <= 50;
-  if (elements.price.value === "50-100") return price > 50 && price <= 100;
-  if (elements.price.value === "100-200") return price > 100 && price <= 200;
-  return price > 200;
-}
-
 function orderItems(items) {
   const ordered = [...items];
-  if (elements.order.value === "default") return ordered;
   return ordered.sort((first, second) => {
     // Itens sem preço ficam ao final nas duas ordenações.
     if (!Number.isFinite(first.price)) return Number.isFinite(second.price) ? 1 : 0;
@@ -112,14 +94,9 @@ function orderItems(items) {
 
 function renderItems() {
   elements.items.replaceChildren();
-  const query = normalizeSearch(elements.search.value);
   const galleryItems = orderItems(currentItems);
-  const items = galleryItems.filter((item) =>
-    (!query || normalizeSearch(item.title).includes(query)) && matchesPrice(item) &&
-    (selectedStatus === "all" || item.status === selectedStatus),
-  );
-  const hasFilters = Boolean(query) || elements.price.value !== "all" ||
-    elements.order.value !== "default" || selectedStatus !== "all";
+  const items = galleryItems.filter((item) => selectedStatus === "all" || item.status === selectedStatus);
+  const hasFilters = elements.order.value !== "lowest" || selectedStatus !== "all";
   const availableCount = currentItems.filter((item) => item.status === "available").length;
   const itemLabel = items.length === 1 ? "presente" : "presentes";
   const availableLabel = availableCount === 1 ? "disponível" : "disponíveis";
@@ -146,13 +123,10 @@ function renderItems() {
 }
 
 elements.filters.addEventListener("submit", (event) => event.preventDefault());
-elements.search.addEventListener("input", renderItems);
-for (const control of [elements.price, elements.order]) {
-  control.addEventListener("change", () => {
-    renderItems();
-    animateContentChange(elements.items);
-  });
-}
+elements.order.addEventListener("change", () => {
+  renderItems();
+  animateContentChange(elements.items);
+});
 elements.statusButtons.forEach((button) => button.addEventListener("click", () => {
   if (selectedStatus === button.dataset.statusFilter) return;
   selectedStatus = button.dataset.statusFilter;
@@ -163,7 +137,7 @@ elements.clearFilters.addEventListener("click", () => {
   elements.filters.reset();
   selectedStatus = "all";
   renderItems();
-  elements.search.focus({ preventScroll: true });
+  elements.order.focus({ preventScroll: true });
   animateContentChange(elements.items);
 });
 
